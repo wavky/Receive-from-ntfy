@@ -1,0 +1,6 @@
+.claude/
+.DS_Store
+.vscode/
+web-ext-artifacts/
+*.xpi
+*.zip

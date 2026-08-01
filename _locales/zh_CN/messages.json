@@ -1,0 +1,130 @@
+{
+  "actionCopied": {
+    "message": "已复制"
+  },
+  "actionFailed": {
+    "message": "失败"
+  },
+  "actionSent": {
+    "message": "已发送"
+  },
+  "backTitle": {
+    "message": "返回"
+  },
+  "clearAllButton": {
+    "message": "清除全部"
+  },
+  "deleteButtonTitle": {
+    "message": "删除"
+  },
+  "errAlreadySubscribed": {
+    "message": "已经订阅过这个频道了"
+  },
+  "errEmptyInput": {
+    "message": "请输入频道名或 ntfy.sh 链接"
+  },
+  "errInvalidTopic": {
+    "message": "无法解析出有效的频道名（只能包含字母、数字、下划线、短横线）"
+  },
+  "errNotNtfyLink": {
+    "message": "只支持 ntfy.sh 的链接"
+  },
+  "extDescription": {
+    "message": "订阅 ntfy.sh 公共频道，收到消息时弹出桌面通知"
+  },
+  "extName": {
+    "message": "ntfy 叮"
+  },
+  "notificationBrand": {
+    "message": "ntfy叮"
+  },
+  "hasAttachmentTitle": {
+    "message": "含附件"
+  },
+  "historyLimitLabel": {
+    "message": "历史消息保留条数"
+  },
+  "muteAll": {
+    "message": "全部静音"
+  },
+  "muteNone": {
+    "message": "不静音"
+  },
+  "muteP1": {
+    "message": "优先级 1(安静)"
+  },
+  "muteP2": {
+    "message": "优先级 ≤ 2"
+  },
+  "muteP3": {
+    "message": "优先级 ≤ 3(ntfy 默认)"
+  },
+  "muteP4": {
+    "message": "优先级 ≤ 4"
+  },
+  "muteThresholdLabel": {
+    "message": "提示音静音阈值"
+  },
+  "noChannelsHint": {
+    "message": "还没有订阅任何频道"
+  },
+  "noMessagesHint": {
+    "message": "暂无消息"
+  },
+  "notificationSettingsHeading": {
+    "message": "通知设置"
+  },
+  "prioDefault": {
+    "message": "默认"
+  },
+  "prioHigh": {
+    "message": "较高"
+  },
+  "prioLow": {
+    "message": "较低"
+  },
+  "prioMin": {
+    "message": "最低"
+  },
+  "prioUrgent": {
+    "message": "紧急"
+  },
+  "priorityTooltip": {
+    "message": "优先级：$LEVEL$",
+    "placeholders": {
+      "level": {
+        "content": "$1"
+      }
+    }
+  },
+  "recentMessagesHeading": {
+    "message": "最近消息"
+  },
+  "settingsTitle": {
+    "message": "设置"
+  },
+  "statusTitle": {
+    "message": "连接状态"
+  },
+  "subscribeButton": {
+    "message": "订阅"
+  },
+  "subscribeHeading": {
+    "message": "订阅频道"
+  },
+  "subscribedChannelsHeading": {
+    "message": "已订阅频道"
+  },
+  "systemNotifyHint": {
+    "message": "开启后请确认系统「通知」设置里已允许 Firefox 弹通知，否则插件也无法弹出"
+  },
+  "systemNotifyLabel": {
+    "message": "系统通知"
+  },
+  "topicInputPlaceholder": {
+    "message": "频道名或 ntfy.sh 链接，如 my-alerts"
+  },
+  "unsubscribeButton": {
+    "message": "取消订阅"
+  }
+}

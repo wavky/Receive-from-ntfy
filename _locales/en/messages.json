@@ -1,0 +1,130 @@
+{
+  "actionCopied": {
+    "message": "Copied"
+  },
+  "actionFailed": {
+    "message": "Failed"
+  },
+  "actionSent": {
+    "message": "Sent"
+  },
+  "backTitle": {
+    "message": "Back"
+  },
+  "clearAllButton": {
+    "message": "Clear all"
+  },
+  "deleteButtonTitle": {
+    "message": "Delete"
+  },
+  "errAlreadySubscribed": {
+    "message": "Already subscribed to this channel"
+  },
+  "errEmptyInput": {
+    "message": "Please enter a channel name or ntfy.sh link"
+  },
+  "errInvalidTopic": {
+    "message": "Could not parse a valid channel name (letters, numbers, underscores and hyphens only)"
+  },
+  "errNotNtfyLink": {
+    "message": "Only ntfy.sh links are supported"
+  },
+  "extDescription": {
+    "message": "Subscribe to public ntfy.sh topics and get desktop notifications for new messages."
+  },
+  "extName": {
+    "message": "Receive from ntfy"
+  },
+  "notificationBrand": {
+    "message": "ntfy"
+  },
+  "hasAttachmentTitle": {
+    "message": "Has attachment"
+  },
+  "historyLimitLabel": {
+    "message": "Message history to keep"
+  },
+  "muteAll": {
+    "message": "Mute all"
+  },
+  "muteNone": {
+    "message": "Never mute"
+  },
+  "muteP1": {
+    "message": "Priority 1 (quiet)"
+  },
+  "muteP2": {
+    "message": "Priority ≤ 2"
+  },
+  "muteP3": {
+    "message": "Priority ≤ 3 (ntfy default)"
+  },
+  "muteP4": {
+    "message": "Priority ≤ 4"
+  },
+  "muteThresholdLabel": {
+    "message": "Mute sound threshold"
+  },
+  "noChannelsHint": {
+    "message": "No channels subscribed yet"
+  },
+  "noMessagesHint": {
+    "message": "No messages yet"
+  },
+  "notificationSettingsHeading": {
+    "message": "Notification settings"
+  },
+  "prioDefault": {
+    "message": "Default"
+  },
+  "prioHigh": {
+    "message": "High"
+  },
+  "prioLow": {
+    "message": "Low"
+  },
+  "prioMin": {
+    "message": "Lowest"
+  },
+  "prioUrgent": {
+    "message": "Urgent"
+  },
+  "priorityTooltip": {
+    "message": "Priority: $LEVEL$",
+    "placeholders": {
+      "level": {
+        "content": "$1"
+      }
+    }
+  },
+  "recentMessagesHeading": {
+    "message": "Recent messages"
+  },
+  "settingsTitle": {
+    "message": "Settings"
+  },
+  "statusTitle": {
+    "message": "Connection status"
+  },
+  "subscribeButton": {
+    "message": "Subscribe"
+  },
+  "subscribeHeading": {
+    "message": "Subscribe to a channel"
+  },
+  "subscribedChannelsHeading": {
+    "message": "Subscribed channels"
+  },
+  "systemNotifyHint": {
+    "message": "After enabling, make sure Firefox is allowed to show notifications in your system's notification settings, otherwise nothing will pop up."
+  },
+  "systemNotifyLabel": {
+    "message": "System notifications"
+  },
+  "topicInputPlaceholder": {
+    "message": "Channel name or URL"
+  },
+  "unsubscribeButton": {
+    "message": "Unsubscribe"
+  }
+}

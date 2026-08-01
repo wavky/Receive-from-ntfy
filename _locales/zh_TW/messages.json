@@ -1,0 +1,130 @@
+{
+  "actionCopied": {
+    "message": "已複製"
+  },
+  "actionFailed": {
+    "message": "失敗"
+  },
+  "actionSent": {
+    "message": "已傳送"
+  },
+  "backTitle": {
+    "message": "返回"
+  },
+  "clearAllButton": {
+    "message": "清除全部"
+  },
+  "deleteButtonTitle": {
+    "message": "刪除"
+  },
+  "errAlreadySubscribed": {
+    "message": "已經訂閱過這個頻道了"
+  },
+  "errEmptyInput": {
+    "message": "請輸入頻道名稱或 ntfy.sh 連結"
+  },
+  "errInvalidTopic": {
+    "message": "無法解析出有效的頻道名稱（僅能包含英文字母、數字、底線、連字號）"
+  },
+  "errNotNtfyLink": {
+    "message": "僅支援 ntfy.sh 的連結"
+  },
+  "extDescription": {
+    "message": "訂閱 ntfy.sh 公開頻道，收到訊息時跳出桌面通知"
+  },
+  "extName": {
+    "message": "ntfy 叮"
+  },
+  "notificationBrand": {
+    "message": "ntfy叮"
+  },
+  "hasAttachmentTitle": {
+    "message": "含附件"
+  },
+  "historyLimitLabel": {
+    "message": "歷史訊息保留筆數"
+  },
+  "muteAll": {
+    "message": "全部靜音"
+  },
+  "muteNone": {
+    "message": "不靜音"
+  },
+  "muteP1": {
+    "message": "優先級 1(安靜)"
+  },
+  "muteP2": {
+    "message": "優先級 ≤ 2"
+  },
+  "muteP3": {
+    "message": "優先級 ≤ 3(ntfy 預設)"
+  },
+  "muteP4": {
+    "message": "優先級 ≤ 4"
+  },
+  "muteThresholdLabel": {
+    "message": "提示音靜音門檻"
+  },
+  "noChannelsHint": {
+    "message": "尚未訂閱任何頻道"
+  },
+  "noMessagesHint": {
+    "message": "尚無訊息"
+  },
+  "notificationSettingsHeading": {
+    "message": "通知設定"
+  },
+  "prioDefault": {
+    "message": "預設"
+  },
+  "prioHigh": {
+    "message": "較高"
+  },
+  "prioLow": {
+    "message": "較低"
+  },
+  "prioMin": {
+    "message": "最低"
+  },
+  "prioUrgent": {
+    "message": "緊急"
+  },
+  "priorityTooltip": {
+    "message": "優先級：$LEVEL$",
+    "placeholders": {
+      "level": {
+        "content": "$1"
+      }
+    }
+  },
+  "recentMessagesHeading": {
+    "message": "最近訊息"
+  },
+  "settingsTitle": {
+    "message": "設定"
+  },
+  "statusTitle": {
+    "message": "連線狀態"
+  },
+  "subscribeButton": {
+    "message": "訂閱"
+  },
+  "subscribeHeading": {
+    "message": "訂閱頻道"
+  },
+  "subscribedChannelsHeading": {
+    "message": "已訂閱頻道"
+  },
+  "systemNotifyHint": {
+    "message": "開啟後請確認系統「通知」設定裡已允許 Firefox 跳出通知，否則擴充功能也無法顯示"
+  },
+  "systemNotifyLabel": {
+    "message": "系統通知"
+  },
+  "topicInputPlaceholder": {
+    "message": "頻道名稱或 ntfy.sh 連結，例如 my-alerts"
+  },
+  "unsubscribeButton": {
+    "message": "取消訂閱"
+  }
+}

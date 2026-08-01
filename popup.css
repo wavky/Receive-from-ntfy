@@ -1,0 +1,408 @@
+body {
+  width: 320px;
+  margin: 0;
+  padding: 12px;
+  font-family: -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
+  color: #222;
+}
+
+hr {
+  border: none;
+  border-top: 1px solid #eee;
+  margin: 12px 0 8px;
+}
+
+h2 {
+  font-size: 13px;
+  color: #888;
+  margin: 0;
+  font-weight: 600;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  color: #2f80ed;
+  font-size: 12px;
+  padding: 0;
+  cursor: pointer;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -12px -12px 10px;
+  padding: 10px 12px;
+  background: #3a9e8a;
+}
+
+.app-icon {
+  width: 26px;
+  height: 26px;
+  padding: 3px;
+  box-sizing: border-box;
+  background: #ffffff;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+h1 {
+  font-size: 16px;
+  margin: 0;
+  flex: 1;
+  color: #ffffff;
+}
+
+.icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-left: 8px;
+  background: #f0f0f0;
+  border: none;
+  border-radius: 50%;
+  padding: 0;
+  cursor: pointer;
+  color: #444;
+  flex-shrink: 0;
+}
+
+.icon-btn:hover {
+  background: #e0e0e0;
+  color: #000;
+}
+
+.icon-btn svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+.hidden {
+  display: none;
+}
+
+.status {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7);
+}
+
+.status-idle { background: #bbb; }
+.status-connecting { background: #f0ad4e; }
+.status-open { background: #5cb85c; }
+.status-error { background: #d9534f; }
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: #666;
+  margin-bottom: 8px;
+  cursor: pointer;
+}
+
+.setting-row.checkbox-row {
+  justify-content: flex-start;
+  margin-top: 4px;
+  padding-left: 8px;
+}
+
+.range-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#history-limit-input {
+  width: 110px;
+}
+
+.range-value {
+  width: 40px;
+  text-align: right;
+  color: #444;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  border: 1px solid #ddd;
+  border-radius: 3px;
+  padding: 3px 4px;
+  box-sizing: border-box;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.range-value::-webkit-inner-spin-button,
+.range-value::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+#mute-threshold-select {
+  font-size: 13px;
+  padding: 3px 4px;
+  border: 1px solid #ddd;
+  border-radius: 3px;
+  background: #fff;
+  color: #444;
+}
+
+#add-form {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+#topic-input {
+  flex: 1;
+  padding: 5px 7px;
+  box-sizing: border-box;
+  font-size: 14px;
+}
+
+button {
+  cursor: pointer;
+}
+
+.error {
+  color: #d9534f;
+  min-height: 1em;
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.hint {
+  color: #888;
+  text-align: center;
+}
+
+.hint-small {
+  color: #999;
+  font-size: 12px;
+  margin: -4px 0 10px;
+}
+
+#topic-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #ccc transparent;
+}
+
+#topic-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 4px;
+  border-bottom: 1px solid #eee;
+}
+
+#topic-list li:last-child {
+  border-bottom: none;
+}
+
+#topic-list li button {
+  background: none;
+  border: none;
+  color: #d9534f;
+  font-size: 13px;
+}
+
+#message-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #ccc transparent;
+}
+
+#message-list li {
+  padding: 6px 4px;
+  border-bottom: 1px solid #eee;
+  cursor: default;
+}
+
+#message-list li:last-child {
+  border-bottom: none;
+}
+
+#message-list li.clickable {
+  cursor: pointer;
+}
+
+#message-list li.clickable:hover {
+  background: #f5f5f5;
+}
+
+.msg-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #999;
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+
+.msg-left {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.msg-icon {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.msg-priority {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.msg-priority svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+
+.msg-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.msg-attach {
+  display: flex;
+  align-items: center;
+  color: #999;
+}
+
+.msg-attach svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+
+.msg-delete {
+  background: none;
+  border: none;
+  color: #bbb;
+  font-size: 15px;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+.msg-delete:hover {
+  color: #d9534f;
+}
+
+.msg-title {
+  font-weight: 600;
+}
+
+.msg-body {
+  color: #444;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.msg-body a {
+  color: #2f80ed;
+}
+
+.msg-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.msg-tag-text {
+  background: #f0f0f0;
+  color: #777;
+  padding: 1px 7px;
+  border-radius: 10px;
+  font-size: 11px;
+}
+
+.msg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.msg-action-btn {
+  background: #eef4fc;
+  color: #2f80ed;
+  border: none;
+  border-radius: 4px;
+  padding: 3px 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.msg-action-btn:hover {
+  background: #dceafc;
+}
+
+.msg-action-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.topic-link {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.topic-link:hover {
+  text-decoration: underline;
+}
+
+.topic-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+
+.topic-chip {
+  background: #eef4fc;
+  color: #2f80ed;
+  padding: 3px 9px;
+  border-radius: 12px;
+  font-size: 12px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.topic-chip:hover {
+  background: #dceafc;
+}
