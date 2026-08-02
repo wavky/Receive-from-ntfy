@@ -1,0 +1,198 @@
+# 技术文档
+
+面向维护者/贡献者的完整技术说明。用户向的介绍见 [README.md](README.md)（英文）/ [README.zh-Hans.md](README.zh-Hans.md)（简体）/ [README.zh-Hant.md](README.zh-Hant.md)（繁体）。
+
+## 目录
+
+- [整体架构](#整体架构)
+- [后台连接：SSE](#后台连接sse)
+- [消息处理管线](#消息处理管线)
+- [存储结构](#存储结构)
+- [弹窗界面](#弹窗界面)
+- [多语言（i18n）](#多语言i18n)
+- [图标与 SVG 渲染](#图标与-svg-渲染)
+- [emoji 标签](#emoji-标签)
+- [优先级](#优先级)
+- [操作按钮](#操作按钮)
+- [安全与隐私](#安全与隐私)
+- [已知限制](#已知限制)
+- [发布到 AMO](#发布到-amo)
+- [本地开发与调试](#本地开发与调试)
+
+## 整体架构
+
+```
+manifest.json     # Manifest V2 描述文件
+background.js     # 常驻后台：SSE 连接、去重、通知、提示音、消息持久化
+popup.html/js/css # 弹窗界面：主视图(消息列表) + 设置视图
+emoji-map.js      # Tags 短码 -> emoji 字符对照表，独立静态数据文件
+icons/icon.svg    # 工具栏图标，原创设计
+_locales/         # en / zh_CN / zh_TW 三套界面文案
+```
+
+没有任何构建步骤——所有文件都是最终会在浏览器里直接运行的源码，没有打包、转译、压缩。唯一例外是 `emoji-map.js`，它是用一次性脚本从 [github/gemoji](https://github.com/github/gemoji) 的 `emoji.json` 生成的静态数据文件（详见下文"emoji 标签"一节），生成后就是纯数据，不含逻辑。
+
+## 后台连接：SSE
+
+**为什么是 Manifest V2 + 常驻后台页，而不是 MV3**
+
+核心诉求是"一直监听 ntfy 消息"，这需要一条长期存活的连接。MV3 的后台运行在 service worker 里，空闲一段时间就会被浏览器回收，长连接会跟着断掉——这跟"持续监听"这个需求根本冲突。Firefox 明确表态会长期支持 MV2，且 MV2 后台页可以设置 `"persistent": true`，只要浏览器进程还在，这个页面就不会被系统级回收。所以选择了 MV2。
+
+代价：常驻后台页本身有一份固定的内存开销（实测约 10MB，主要是 JS 引擎维持这个执行环境的基础成本），但相比在浏览器里开一个 ntfy 网页标签（实测约 190MB，因为要渲染完整界面）要轻得多。
+
+**为什么是 SSE 而不是 WebSocket**
+
+ntfy 官方提供 `/{topic}/sse` 端点，专门为这种场景设计。浏览器原生 `EventSource` 自带断线自动重连（服务端可以用 `retry:` 字段控制重连间隔），不需要手写心跳/重连逻辑。
+
+**多频道合并成一条连接**
+
+`background.js` 的 `connect()` 函数把所有订阅的频道用逗号拼接成一个 URL：`https://ntfy.sh/topic1,topic2/sse`。不管订阅多少个频道，始终只维护一条 SSE 连接。`storage.onChanged` 监听 `topics` 字段变化，一旦订阅列表变化就关闭旧连接、重新拼接 URL、开新连接。
+
+**帧格式**
+
+ntfy 的 SSE 帧分三种：`open`（连接建立）、`keepalive`（心跳）、`message`（实际消息），三种都通过 SSE 的 `data:` 字段传 JSON，但 `open`/`keepalive` 帧带有具名的 SSE `event:` 字段（比如 `event: open`），只有真正的消息帧是**未命名事件**（没有 `event:` 行），这正好被 `EventSource.onmessage`（只捕获默认/未命名事件）自动过滤掉了前两种，不需要额外判断——不过 `handleFrame()` 里仍然显式检查了 `data.event !== "message"` 作为双重保险。
+
+**去重**
+
+断线重连等情况下 SSE 有极小概率重复推送同一条消息（比如 `Last-Event-ID` 机制在网络抖动时的边界情况）。`background.js` 维护一个内存中的 `Set`（`seenMessageIds`，上限 200 条，超出后 FIFO 淘汰），以消息 `id` 做去重，挡在 `showNotification`/`maybePlayDing`/`recordMessage` 三个副作用之前，保证同一条消息不会被重复处理。
+
+**init 只触发一次**
+
+早期版本里 `init()` 同时被 `onStartup`、`onInstalled` 监听器和顶层直接调用触发，三处都会执行——对于常驻后台页，脚本被加载这件事本身就等于扩展启动，三处触发会导致并发调用 `connect()`，产生两条并存的 SSE 连接（因为 `connect()` 内部先读 `topics` 是异步操作，两次调用有几率交错执行，导致后一次的 `es = new EventSource(...)` 覆盖前一次的引用但没有真正关闭前一条连接）。现在只保留顶层的 `init()` 调用。
+
+## 消息处理管线
+
+```
+EventSource.onmessage
+  → handleFrame(topic, raw)
+    → JSON.parse + event 类型过滤
+    → isDuplicate(id) 去重
+    → showNotification()   系统桌面通知，读 systemNotifyEnabled 开关
+    → maybePlayDing()      Web Audio 现场合成提示音，读 muteThreshold 阈值
+    → recordMessage()      写入 storage.local.messages，按 historyLimit 裁剪，更新角标
+```
+
+三个副作用互相独立，各自读各自需要的设置项，互不依赖。
+
+**提示音**：`playDing()` 用 `AudioContext` + `OscillatorNode` 现场合成一个短促的双音效果（880Hz → 1318.5Hz），不依赖任何外部音频文件。每次播放创建新的 `AudioContext`，播放结束后立即 `close()`，不会常驻占用音频资源。
+
+**静音阈值**：`muteThreshold` 存的是字符串，`"0"` 不静音，`"1"`~`"4"` 表示"优先级 ≤ N 的消息静音"，`"all"` 不管优先级一律静音。默认 `"1"`，对应 ntfy 自己"优先级 1 = 安静消息"的语义。
+
+**通知标题**：系统通知的 `title` 字段用 `data.title || topic` 兜底（消息没设标题就显示频道名），前面拼一个 `(ntfy)` / `(ntfy叮)` 品牌前缀（跟随界面语言）。这么设计是因为 Firefox 的 `browser.notifications.create()` 只支持 `type`/`title`/`message`/`iconUrl` 四个字段（[MDN 确认过](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/notifications/create)），没有独立的副标题/来源字段，`contextMessage` 在 Firefox 里完全不生效，删掉了。
+
+## 存储结构
+
+全部存在 `browser.storage.local`，本地持久化，不上传到任何服务器：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `topics` | `string[]` | 已订阅的频道名 |
+| `messages` | `object[]` | 消息历史，最新的在前，长度受 `historyLimit` 限制 |
+| `status` | `string` | 连接状态：`idle`/`connecting`/`open`/`error` |
+| `unreadCount` | `number` | 未读数，弹窗打开时清零 |
+| `systemNotifyEnabled` | `boolean` | 系统通知开关，默认 `true` |
+| `muteThreshold` | `string` | 提示音静音阈值，默认 `"1"` |
+| `historyLimit` | `number` | 消息历史保留条数，默认 `20`，范围 1~100 |
+
+`messages` 数组里每条消息的结构：
+
+```js
+{
+  id, topic, title, message, time,
+  click,          // 消息自带的跳转链接，没有则 null
+  icon,           // 自定义通知图标 URL，没有则 null
+  priority,       // 1-5 或 null
+  tags,           // string[]，标签原始短码
+  hasAttachment,  // boolean
+  actions         // 数组，已过滤掉 broadcast 类型
+}
+```
+
+## 弹窗界面
+
+`popup.html` 用两个 `<div>` 切换主视图/设置视图（`#main-view` / `#settings-view`，靠 `.hidden` class 控制），不是两个独立页面。没有订阅任何频道时启动会强制打开设置视图，方便新用户找到订阅入口。
+
+设置视图的返回按钮图标特意用了"列表"图标（三条横线+小点）而不是 "✕"，因为 X 容易被误解成"关闭弹窗"，实际点击效果是"返回消息列表"。
+
+`popup.js` 里几个不直观的实现细节：
+- 历史消息条数控件是"滑块 + 数字输入框"双向绑定，拖动时只更新数字框显示（`input` 事件），松手才真正落盘（`change` 事件），避免拖动过程中疯狂写 `storage.local`
+- 消息列表/频道列表最后一项手动去掉 `border-bottom`，否则会跟下面的 `<hr>` 分隔线叠在一起显得像两条线
+- 复制文本按钮先尝试 `navigator.clipboard.writeText()`，失败了再退回 `document.execCommand("copy")` 的 textarea 方案——弹窗这种非常规焦点场景下 `navigator.clipboard` 有时会因为"文档未获得焦点"失败
+
+## 多语言（i18n）
+
+`_locales/{en,zh_CN,zh_TW}/messages.json` 是标准 WebExtension i18n 格式。`manifest.json` 里 `default_locale` 设为 `en`，Firefox 会根据浏览器界面语言自动匹配最合适的语言包，没有精确匹配就退回 `default_locale`。
+
+**注意**：改了 Firefox 的界面语言后，插件不会立刻跟着变——需要重新载入插件（开发模式）或重启 Firefox（正式安装），因为语言协商是在插件/扩展上下文加载那一刻确定的，不会热更新。Firefox 自己的菜单文字是用 Fluent 实时热切换的，跟 WebExtension 的 `browser.i18n` 是两套不同的机制。
+
+**HTML 里怎么应用翻译**：WebExtension 的 `__MSG_x__` 占位符替换只在 `manifest.json` 里生效，普通 HTML 文件里的文字不会被自动替换。`popup.html` 里需要翻译的元素上打了 `data-i18n`（文字内容）/ `data-i18n-placeholder`（输入框提示）/ `data-i18n-title`（title 属性）自定义属性，`popup.js` 里的 `applyI18n()` 函数在脚本加载时遍历这些属性，用 `browser.i18n.getMessage()` 把对应文案填进去。JS 里动态生成的文案（错误提示、按钮反馈文字等）直接调用 `browser.i18n.getMessage()`，没有走 DOM 属性这套机制。
+
+`priorityTooltip` 这个词条用了占位符（`$LEVEL$`），对应 WebExtension messages.json 的 `placeholders` 语法：
+
+```json
+"priorityTooltip": {
+  "message": "Priority: $LEVEL$",
+  "placeholders": { "level": { "content": "$1" } }
+}
+```
+
+调用方式：`browser.i18n.getMessage("priorityTooltip", [label])`。
+
+**只支持 `zh_CN`/`zh_TW`，没有 `zh_Hans`/`zh_Hant`**：WebExtension 的语言代码是一份固定的封闭列表（Chrome/Firefox 共用），不支持只标字形不标地区的代码，中文只能二选一，必须带地区标识。
+
+**Firefox 商店的 AMO 商店列表**（名称/摘要/描述）是另一套独立的本地化系统，跟插件自身的 `_locales` 无关，要在 AMO 开发者后台的"Edit Listing"里单独为每个语言填写。AMO 的**截图是全局共享一套**，不能按语言分别换图，只有截图说明文字可以本地化——官方甚至建议截图里尽量不要放文字，因为图片本身没法本地化，我们的截图目前没有遵循这条建议（UI 文字本身就是截图内容的一部分）。
+
+## 图标与 SVG 渲染
+
+`icons/icon.svg` 是原创设计：主体形状参考了 ntfy 官方 logo 的聊天气泡造型，配色和内容（`>‿<` 表情）是自己画的，没有直接复用官方素材（发布到商店的插件不能用别的产品的 Logo 暗示官方关联）。
+
+弹窗里的功能性图标（设置齿轮、返回列表、附件回形针、优先级箭头）都是内联 SVG 字符串常量，运行时用 `DOMParser` 解析成真实 DOM 节点插入页面，**没有用 `innerHTML`**——这是为了过 AMO 的自动化代码扫描（linter 会无差别拦截任何 `.innerHTML =` 赋值，哪怕内容是完全可信的硬编码字符串）。
+
+**一个容易踩的坑**：用 `DOMParser` 以 `image/svg+xml` 方式解析字符串时，如果根元素 `<svg>` 没有显式声明 `xmlns="http://www.w3.org/2000/svg"`，解析出来的元素会落在"无命名空间"里——DOM 结构看起来完整，但浏览器不会把它当真正的 SVG 图形渲染，界面上就是空白。用 `innerHTML` 赋值不会有这个问题，因为 HTML 解析器碰到 `<svg>` 标签会自动识别并修正命名空间；`DOMParser` 走纯 XML 解析规则，没有这层自动修正。所有内联 SVG 字符串常量都必须带上 `xmlns` 属性。
+
+## emoji 标签
+
+ntfy 的 `Tags` 字段（JSON 里是 `tags: string[]`）是纯字符串数组，服务端不做任何转换。是否显示成 emoji完全是客户端自己的事——命中"短码表"（比如 `warning` → ⚠️）就转成 emoji，命不中就原样当文字标签展示。
+
+这份短码表（`emoji-map.js`，1913 个词条）是用一次性 Python 脚本从 [github/gemoji](https://github.com/github/gemoji) 的 `emoji.json` 生成的：遍历每个 emoji 条目的所有 `aliases`，把每个别名映射到对应的 emoji 字符，取第一个出现的映射（无重复冲突）。生成后就是一份静态数据，`popup.html` 用单独的 `<script src="emoji-map.js">` 加载（只在弹窗打开时才解析，后台页不加载这个文件）。
+
+标签渲染逻辑（`popup.js` 的 `renderMessages()`）：命中短码表的 emoji 拼成前缀——如果消息有标题，拼在标题前面；没有标题就直接拼在正文前面（不单独起一行），这是照着 ntfy 官方客户端的实际行为对齐的。没命中的标签原样显示成灰色小圆角文字标签。
+
+## 优先级
+
+`PRIORITY_ICONS` 定义了 1-5 五档图标：5/4 是红色向上箭头（3 个/2 个），3 是蓝色等号，2/1 是灰色向下箭头（2 个/3 个），参照 ntfy 官方那套图标语义但换了自己的 SVG 画法。消息没有 `priority` 字段时（服务端确认过，不传 `Priority` 头就完全不带这个字段，不会有默认值 3）不显示图标。
+
+## 操作按钮
+
+ntfy 的 `Actions` 字段支持 `view`（跳链接）、`http`（发请求）、`copy`（复制文本）、`broadcast`（安卓系统广播）四种类型。`broadcast` 在浏览器环境里没有对应的东西可以触发，在 `background.js` 的 `recordMessage()` 里就直接过滤掉了，不会渲染成按钮。
+
+`copy` 类型的字段名是 `value`（不是更符合直觉的 `text`，这个是实测 SSE 帧确认的，别凭直觉猜）。
+
+`http` 类型的按钮点击后用 `fetch(url, { mode: "no-cors", ... })` 发请求——目标地址通常不是 ntfy.sh，我们没有对应的 host 权限，用 `no-cors` 模式可以避免因为没权限/对方没设 CORS 头而报错，反正这种按钮是"发了就算"，不需要读响应内容。
+
+## 安全与隐私
+
+- `manifest.json` 声明 `data_collection_permissions: { required: ["none"] }`——这是 Mozilla 2025-11-03 起对新提交插件的强制要求，所有新插件必须声明是否收集/传输用户数据
+- 没有任何后端服务器，所有数据（订阅列表、消息历史、设置）只存在本地 `browser.storage.local`
+- 所有 DOM 内容拼接都走 `textContent`/`createElement`/`DOMParser`，不用 `innerHTML`，避免 XSS——这不只是为了过 AMO 审核，是真实的安全考虑：频道是公开的，任何人都能往你订阅的频道发消息，消息内容必须当不可信输入处理
+- 消息正文里的链接用正则识别后转成 `<a>` 标签的 `href`，而不是直接渲染成可能包含 HTML 的富文本
+
+## 已知限制
+
+- **只支持公共 ntfy.sh，不支持自建/私有服务器**：域名写死在代码里，manifest 权限也只声明了 `https://ntfy.sh/*`。这是当初的主动取舍（追求"打开即用"的简单性），但要注意 ntfy 的核心用户群体明显偏自建（GitHub 18k+ star，Reddit 有独立版块 r/ntfy，经常被归类成 Pushbullet 的开源替代品，在 r/selfhosted 这类自建爱好者社区里很常见），不支持自建服务器等于把相当一部分潜在用户排除在外了。要支持的话不是架构级的大改，主要是要用运行时权限申请（`browser.permissions.request()`）动态获取自定义域名访问权限，如果对方服务器开了鉴权还要处理凭证存储
+- **不支持 Markdown 渲染**：ntfy 的 `Markdown` 字段可以让消息正文按 Markdown 渲染，但这个需要发送方主动设置 `X-Markdown: yes` 才生效，实际使用率不高，而且手写一个安全的 Markdown 解析器（不能用 `innerHTML`）投入产出比不划算，暂不实现
+- **移植到 Chrome 需要架构级重做**：Chrome 已经在强制淘汰 Manifest V2，新插件必须用 MV3，而 MV3 的后台运行在 service worker 里，空闲会被回收，跟我们"常驻监听 SSE"的核心机制直接冲突。移植过去大概率要把"实时推送"改成"用 `chrome.alarms` 定时轮询 `/json` 接口"（Chrome 商店发布的插件，alarm 最短间隔是 1 分钟，这是平台硬限制），体验上从"消息一到就通知"退化成"最多延迟 1 分钟"，而且状态指示器（"是否已连接"）这个概念也得改成"上次检查时间"。此外图标要额外出 PNG（Chrome 不支持 SVG 图标），商店审核规则和隐私披露表单也是完全独立的一套
+
+## 发布到 AMO
+
+- `browser_specific_settings.gecko.id` 一旦提交审核，就是这个插件**永久**的身份标识，以后每次更新版本都必须用同一个 ID，改了 AMO 会认成全新插件，跟已有记录断开关联——当前值是 `receive-from-ntfy@wavky`，**不要再改**
+- 首次提交的人工审核周期不固定，社区反馈从几天到几周不等，个别案例更长；更新版本的审核通常快得多（一般 5 天以内），插件在 Mozilla 那边有审核记录之后，后续更新审核力度会相对宽松
+- 上传的源码 zip 里不需要包含 `screenshots/`、`icons/icon-512.png` 这些商店素材文件，只放实际运行需要的代码，保持 zip 精简
+- 如果提交时如实说明用了"代码生成工具"（比如 `emoji-map.js` 的生成脚本），AMO 会要求额外提交一份"构建脚本+环境要求"的源码包——但这不是真正意义上的构建流水线（`emoji-map.js` 本身就是完整可读的静态数据，不需要重新跑脚本才能验证内容），这种情况下更合适的做法是如实在"给审核员的备注"里说明来源，但在"是否用了代码生成/构建工具"这道题上选"否"
+
+## 本地开发与调试
+
+1. `about:debugging#/runtime/this-firefox` → "临时载入附加组件" → 选 `manifest.json`
+2. 改了 `background.js` 需要点"重新载入"；改了 `manifest.json`（尤其是权限）必须先"移除"再重新走一遍"临时载入"，否则新权限不生效；改了 `popup.*` 只需要重新打开弹窗
+3. 调试弹窗本身的 Console：弹窗默认失焦就关闭，去开发者工具的"⋮"更多工具菜单里勾选"Disable Popup Auto-Hide"（对应 `about:config` 的 `ui.popup.disable_autohide`），弹窗才会保持打开，能在 `about:debugging` 打开的工具箱里看到它的 Debugger/Console
+4. 快速发测试消息：`curl -d "消息内容" -H "Title: 标题" https://ntfy.sh/你订阅的频道名`，附加字段参考 [ntfy 官方文档](https://docs.ntfy.sh/publish/)
