@@ -140,7 +140,21 @@ async function maybePlayDing(data) {
   playDing();
 }
 
+// EventSource 理论上会自动重连，但实测碰到过卡在 error 状态一直不恢复的情况。
+// 加一层保险：错误状态持续超过这个时间还没自愈，就直接推倒重来，不完全指望它自己恢复
+const RECONNECT_WATCHDOG_MS = 20000;
+let reconnectWatchdogTimer = null;
+
+function clearReconnectWatchdog() {
+  if (reconnectWatchdogTimer) {
+    clearTimeout(reconnectWatchdogTimer);
+    reconnectWatchdogTimer = null;
+  }
+}
+
 async function connect() {
+  clearReconnectWatchdog();
+
   if (es) {
     es.close();
     es = null;
@@ -158,6 +172,7 @@ async function connect() {
   es = new EventSource(url);
 
   es.onopen = () => {
+    clearReconnectWatchdog();
     setStatus("open");
   };
 
@@ -166,8 +181,14 @@ async function connect() {
   };
 
   es.onerror = () => {
-    // EventSource 会自动重连，这里只更新状态供 popup 显示
+    // EventSource 会自动重连，这里先只更新状态；如果一直没恢复，watchdog 会强制重连
     setStatus("error");
+    if (!reconnectWatchdogTimer) {
+      reconnectWatchdogTimer = setTimeout(() => {
+        reconnectWatchdogTimer = null;
+        connect();
+      }, RECONNECT_WATCHDOG_MS);
+    }
   };
 }
 
