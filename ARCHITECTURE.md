@@ -9,6 +9,7 @@
 - [消息处理管线](#消息处理管线)
 - [存储结构](#存储结构)
 - [弹窗界面](#弹窗界面)
+- [备份与恢复](#备份与恢复)
 - [多语言（i18n）](#多语言i18n)
 - [图标与 SVG 渲染](#图标与-svg-渲染)
 - [emoji 标签](#emoji-标签)
@@ -25,6 +26,8 @@
 manifest.json     # Manifest V2 描述文件
 background.js     # 常驻后台：SSE 连接、去重、通知、提示音、消息持久化
 popup.html/js/css # 弹窗界面：主视图(消息列表) + 设置视图
+backup.html/js/css # 备份与恢复页（独立标签页）
+shared.js         # 弹窗和备份页共用的常量、校验、i18n 填充
 emoji-map.js      # Tags 短码 -> emoji 字符对照表，独立静态数据文件
 icons/icon.svg    # 工具栏图标，原创设计
 _locales/         # en / zh_CN / zh_TW 三套界面文案
@@ -133,6 +136,14 @@ EventSource.onmessage
 - 历史消息条数控件是"滑块 + 数字输入框"双向绑定，拖动时只更新数字框显示（`input` 事件），松手才真正落盘（`change` 事件），避免拖动过程中疯狂写 `storage.local`
 - 消息列表/频道列表最后一项手动去掉 `border-bottom`，否则会跟下面的 `<hr>` 分隔线叠在一起显得像两条线
 - 复制文本按钮先尝试 `navigator.clipboard.writeText()`，失败了再退回 `document.execCommand("copy")` 的 textarea 方案——弹窗这种非常规焦点场景下 `navigator.clipboard` 有时会因为"文档未获得焦点"失败
+
+## 备份与恢复
+
+设置页底部"备份与恢复…"在新标签页打开 `backup.html`。不放在弹窗里做，是因为 Firefox 弹窗一打开文件选择框就会关闭，`<input type="file">` 选好的文件收不到。
+
+- **导出**：把 `topics`、`systemNotifyEnabled`、`muteThreshold`、`historyLimit`、`messageListHeight` 写成 JSON，用 Blob + `<a download>` 下载，文件名 `ntfy-ding-backup-YYYYMMDD-HHMM.json`。不需要 `downloads` 权限。**不含消息记录**：消息本来就是临时的，ntfy.sh 也只缓存 12 小时
+- **格式**：`{ app: "receive-from-ntfy", version: 1, exportedAt, data: {...} }`。字段有不兼容变化时 `BACKUP_VERSION` 加一；恢复时遇到比自己新的版本直接拒绝，避免旧插件误读
+- **恢复**：频道**追加**到当前订阅（已有的保留、不重复），设置被备份里的值覆盖。选追加而不是替换：恢复时不会误删现有订阅，在新设备上恢复时效果和替换一样。备份文件可能被手动改过，每项都单独校验（频道名走 `TOPIC_RE`，数值走 `clamp*`，`muteThreshold` 必须在合法值里），不合法的跳过。`historyLimit` 变小时同步截掉多出的消息，和设置页行为一致。写入 `topics` 会触发后台 `storage.onChanged` 自动重连
 
 ## 多语言（i18n）
 

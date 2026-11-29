@@ -1,13 +1,3 @@
-const TOPIC_RE = /^[a-zA-Z0-9_-]+$/;
-const DEFAULT_HISTORY_LIMIT = 20;
-const MIN_HISTORY_LIMIT = 1;
-const MAX_HISTORY_LIMIT = 100;
-// 消息列表最大高度（像素）。Firefox 弹窗整体上限 600px，减去标题栏、频道区等，
-// 上限取 440 基本不会把弹窗撑出滚动条
-const DEFAULT_LIST_HEIGHT = 240;
-const MIN_LIST_HEIGHT = 160;
-const MAX_LIST_HEIGHT = 440;
-
 // 支持直接输入频道名，也支持粘贴完整/不完整的 ntfy.sh 链接
 function extractTopic(raw) {
   const trimmed = raw.trim();
@@ -35,21 +25,6 @@ function extractTopic(raw) {
   return { topic: candidate };
 }
 
-function applyI18n() {
-  document.title = browser.i18n.getMessage("extName");
-  document.querySelectorAll("[data-i18n]").forEach((el) => {
-    const msg = browser.i18n.getMessage(el.getAttribute("data-i18n"));
-    if (msg) el.textContent = msg;
-  });
-  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
-    const msg = browser.i18n.getMessage(el.getAttribute("data-i18n-placeholder"));
-    if (msg) el.placeholder = msg;
-  });
-  document.querySelectorAll("[data-i18n-title]").forEach((el) => {
-    const msg = browser.i18n.getMessage(el.getAttribute("data-i18n-title"));
-    if (msg) el.title = msg;
-  });
-}
 applyI18n();
 
 const form = document.getElementById("add-form");
@@ -606,12 +581,6 @@ clearMessagesBtn.addEventListener("click", async () => {
   });
 });
 
-function clampHistoryLimit(raw) {
-  let limit = parseInt(raw, 10);
-  if (!Number.isFinite(limit)) limit = DEFAULT_HISTORY_LIMIT;
-  return Math.min(MAX_HISTORY_LIMIT, Math.max(MIN_HISTORY_LIMIT, limit));
-}
-
 async function commitHistoryLimit(limit) {
   historyLimitInput.value = limit;
   historyLimitValueInput.value = limit;
@@ -642,12 +611,6 @@ historyLimitValueInput.addEventListener("input", () => {
 historyLimitValueInput.addEventListener("change", () => {
   commitHistoryLimit(clampHistoryLimit(historyLimitValueInput.value));
 });
-
-function clampListHeight(raw) {
-  let height = parseInt(raw, 10);
-  if (!Number.isFinite(height)) height = DEFAULT_LIST_HEIGHT;
-  return Math.min(MAX_LIST_HEIGHT, Math.max(MIN_LIST_HEIGHT, height));
-}
 
 // 用户设定的列表高度；实际生效的高度还要受弹窗剩余空间限制，见 fitListHeight
 let userListHeight = DEFAULT_LIST_HEIGHT;
@@ -717,7 +680,7 @@ browser.storage.onChanged.addListener((changes, area) => {
     status: "idle",
     messages: [],
     systemNotifyEnabled: true,
-    muteThreshold: "1",
+    muteThreshold: DEFAULT_MUTE_THRESHOLD,
     historyLimit: DEFAULT_HISTORY_LIMIT,
     messageListHeight: DEFAULT_LIST_HEIGHT
   });
@@ -738,3 +701,9 @@ browser.storage.onChanged.addListener((changes, area) => {
   // 打开弹窗即视为已读，清零角标
   await browser.storage.local.set({ unreadCount: 0 });
 })();
+
+// 备份与恢复放在独立标签页里做：Firefox 弹窗一打开文件选择框就会关闭，选好的文件收不到
+document.getElementById("open-backup").addEventListener("click", () => {
+  browser.tabs.create({ url: browser.runtime.getURL("backup.html") });
+  window.close();
+});

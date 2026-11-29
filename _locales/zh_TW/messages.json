@@ -11,6 +11,12 @@
   "backTitle": {
     "message": "返回"
   },
+  "backupHeading": {
+    "message": "備份與還原"
+  },
+  "backupOpenButton": {
+    "message": "備份與還原…"
+  },
   "clearAllButton": {
     "message": "清除全部"
   },
@@ -31,6 +37,15 @@
   },
   "errNotNtfyLink": {
     "message": "僅支援 ntfy.sh 的連結"
+  },
+  "exportButton": {
+    "message": "匯出備份檔案"
+  },
+  "exportDesc": {
+    "message": "把已訂閱的頻道和設定儲存為一個檔案，不含訊息紀錄。"
+  },
+  "exportHeading": {
+    "message": "匯出"
   },
   "extDescription": {
     "message": "訂閱 ntfy.sh 公開頻道，收到訊息時跳出桌面通知"
@@ -111,6 +126,29 @@
   },
   "recentMessagesHeading": {
     "message": "最近訊息"
+  },
+  "restoreButton": {
+    "message": "選擇備份檔案…"
+  },
+  "restoreDesc": {
+    "message": "備份裡的頻道會追加到目前訂閱（已有的保留），設定會被備份裡的值覆蓋。"
+  },
+  "restoreErrInvalid": {
+    "message": "無法讀取：這不是 ntfy 叮 的備份檔案"
+  },
+  "restoreErrVersion": {
+    "message": "這個備份檔案來自更新版本的插件，請先更新插件再還原"
+  },
+  "restoreHeading": {
+    "message": "還原"
+  },
+  "restoreSuccess": {
+    "message": "已還原：新增 $COUNT$ 個頻道，設定已更新",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
   "settingsTitle": {
     "message": "設定"

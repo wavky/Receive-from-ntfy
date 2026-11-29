@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Receive from ntfy</title>
+  <link rel="stylesheet" href="backup.css" />
+</head>
+<body>
+  <header>
+    <img src="icons/icon.svg" alt="" class="app-icon" />
+    <h1><span data-i18n="extName">Receive from ntfy</span> · <span data-i18n="backupHeading">Backup &amp; restore</span></h1>
+  </header>
+
+  <main>
+    <section>
+      <h2 data-i18n="exportHeading">Export</h2>
+      <p data-i18n="exportDesc">Save your subscribed channels and settings to a file. Message history is not included.</p>
+      <button type="button" id="export-btn" data-i18n="exportButton">Export backup file</button>
+    </section>
+
+    <section>
+      <h2 data-i18n="restoreHeading">Restore</h2>
+      <p data-i18n="restoreDesc">Channels in the backup are added to your current subscriptions (existing ones are kept). Settings are replaced by those in the backup.</p>
+      <button type="button" id="restore-btn" data-i18n="restoreButton">Choose backup file…</button>
+      <input type="file" id="restore-file" accept=".json,application/json" hidden />
+      <p id="result" class="result" role="status"></p>
+    </section>
+  </main>
+
+  <script src="shared.js"></script>
+  <script src="backup.js"></script>
+</body>
+</html>

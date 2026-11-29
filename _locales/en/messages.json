@@ -11,6 +11,12 @@
   "backTitle": {
     "message": "Back"
   },
+  "backupHeading": {
+    "message": "Backup & restore"
+  },
+  "backupOpenButton": {
+    "message": "Backup & restore…"
+  },
   "clearAllButton": {
     "message": "Clear all"
   },
@@ -31,6 +37,15 @@
   },
   "errNotNtfyLink": {
     "message": "Only ntfy.sh links are supported"
+  },
+  "exportButton": {
+    "message": "Export backup file"
+  },
+  "exportDesc": {
+    "message": "Save your subscribed channels and settings to a file. Message history is not included."
+  },
+  "exportHeading": {
+    "message": "Export"
   },
   "extDescription": {
     "message": "Subscribe to public ntfy.sh topics and get desktop notifications for new messages."
@@ -111,6 +126,29 @@
   },
   "recentMessagesHeading": {
     "message": "Recent messages"
+  },
+  "restoreButton": {
+    "message": "Choose backup file…"
+  },
+  "restoreDesc": {
+    "message": "Channels in the backup are added to your current subscriptions (existing ones are kept). Settings are replaced by those in the backup."
+  },
+  "restoreErrInvalid": {
+    "message": "Can't read this file: it is not a Receive from ntfy backup"
+  },
+  "restoreErrVersion": {
+    "message": "This backup was made by a newer version of the extension. Please update first."
+  },
+  "restoreHeading": {
+    "message": "Restore"
+  },
+  "restoreSuccess": {
+    "message": "Restored: $COUNT$ channel(s) added, settings updated",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
   "settingsTitle": {
     "message": "Settings"

@@ -11,6 +11,12 @@
   "backTitle": {
     "message": "返回"
   },
+  "backupHeading": {
+    "message": "备份与恢复"
+  },
+  "backupOpenButton": {
+    "message": "备份与恢复…"
+  },
   "clearAllButton": {
     "message": "清除全部"
   },
@@ -31,6 +37,15 @@
   },
   "errNotNtfyLink": {
     "message": "只支持 ntfy.sh 的链接"
+  },
+  "exportButton": {
+    "message": "导出备份文件"
+  },
+  "exportDesc": {
+    "message": "把已订阅的频道和设置保存为一个文件，不含消息记录。"
+  },
+  "exportHeading": {
+    "message": "导出"
   },
   "extDescription": {
     "message": "订阅 ntfy.sh 公共频道，收到消息时弹出桌面通知"
@@ -111,6 +126,29 @@
   },
   "recentMessagesHeading": {
     "message": "最近消息"
+  },
+  "restoreButton": {
+    "message": "选择备份文件…"
+  },
+  "restoreDesc": {
+    "message": "备份里的频道会追加到当前订阅（已有的保留），设置会被备份里的值覆盖。"
+  },
+  "restoreErrInvalid": {
+    "message": "无法读取：这不是 ntfy 叮 的备份文件"
+  },
+  "restoreErrVersion": {
+    "message": "这个备份文件来自更新版本的插件，请先更新插件再恢复"
+  },
+  "restoreHeading": {
+    "message": "恢复"
+  },
+  "restoreSuccess": {
+    "message": "已恢复：新增 $COUNT$ 个频道，设置已更新",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
   "settingsTitle": {
     "message": "设置"
