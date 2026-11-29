@@ -64,7 +64,8 @@ const topicCountEl = document.getElementById("topic-count");
 const messageListEl = document.getElementById("message-list");
 const messageEmptyHint = document.getElementById("message-empty-hint");
 const systemNotifyToggle = document.getElementById("system-notify-toggle");
-const muteThresholdSelect = document.getElementById("mute-threshold-select");
+const soundLevelInput = document.getElementById("sound-level-input");
+const soundLevelLabel = document.getElementById("sound-level-label");
 const clearMessagesBtn = document.getElementById("clear-messages");
 const historyLimitInput = document.getElementById("history-limit-input");
 const historyLimitValueInput = document.getElementById("history-limit-value");
@@ -158,6 +159,7 @@ function setView(view) {
   settingsView.classList.toggle("hidden", !showSettings);
   updateChipTruncation();
   fitListHeight();
+  updateSoundLevelLabel();
   viewToggleBtn.replaceChildren(svgToElement(showSettings ? MESSAGE_LIST_ICON : SETTINGS_ICON));
   viewToggleBtn.title = browser.i18n.getMessage(showSettings ? "backTitle" : "settingsTitle");
 }
@@ -555,8 +557,42 @@ systemNotifyToggle.addEventListener("change", () => {
   browser.storage.local.set({ systemNotifyEnabled: systemNotifyToggle.checked });
 });
 
-muteThresholdSelect.addEventListener("change", () => {
-  browser.storage.local.set({ muteThreshold: muteThresholdSelect.value });
+// 提示音范围滑块：从左到右响铃的消息越来越多，像音量条。
+// 滑块位置 → muteThreshold 存储值（"优先级 ≤ N 的消息不响"），存储格式沿用原来下拉框的
+const SOUND_LEVELS = [
+  { value: "all", key: "muteAll" },
+  { value: "4", key: "muteP4" },
+  { value: "3", key: "muteP3" },
+  { value: "2", key: "muteP2" },
+  { value: "1", key: "muteP1" },
+  { value: "0", key: "muteNone" }
+];
+
+function soundLevelIndex(muteThreshold) {
+  const index = SOUND_LEVELS.findIndex((l) => l.value === muteThreshold);
+  return index === -1 ? 4 : index;
+}
+
+// 档位文字跟着滑块走：以滑块圆点中心为准居中，到两端时贴边，不超出滑块范围
+const RANGE_THUMB_WIDTH = 16;
+
+function updateSoundLevelLabel() {
+  const index = Number(soundLevelInput.value);
+  soundLevelLabel.textContent = browser.i18n.getMessage(SOUND_LEVELS[index].key);
+
+  const trackWidth = soundLevelInput.clientWidth;
+  if (trackWidth === 0) return; // 设置页隐藏时量不出宽度，切到设置页时 setView 会再调一次
+  const ratio = index / (SOUND_LEVELS.length - 1);
+  const thumbCenter = RANGE_THUMB_WIDTH / 2 + ratio * (trackWidth - RANGE_THUMB_WIDTH);
+  const labelWidth = soundLevelLabel.offsetWidth;
+  const left = Math.min(trackWidth - labelWidth, Math.max(0, thumbCenter - labelWidth / 2));
+  soundLevelLabel.style.left = `${left}px`;
+}
+
+soundLevelInput.addEventListener("input", updateSoundLevelLabel);
+soundLevelInput.addEventListener("change", () => {
+  const level = SOUND_LEVELS[Number(soundLevelInput.value)];
+  browser.storage.local.set({ muteThreshold: level.value });
 });
 
 clearMessagesBtn.addEventListener("click", async () => {
@@ -691,7 +727,8 @@ browser.storage.onChanged.addListener((changes, area) => {
   renderStatus(status);
   renderMessages(messages);
   systemNotifyToggle.checked = systemNotifyEnabled;
-  muteThresholdSelect.value = muteThreshold;
+  soundLevelInput.value = soundLevelIndex(muteThreshold);
+  updateSoundLevelLabel();
   historyLimitInput.value = historyLimit;
   historyLimitValueInput.value = historyLimit;
 

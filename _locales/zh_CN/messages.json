@@ -57,10 +57,10 @@
     "message": "紧凑"
   },
   "muteAll": {
-    "message": "从不"
+    "message": "静音"
   },
   "muteNone": {
-    "message": "所有消息"
+    "message": "全部消息"
   },
   "muteP1": {
     "message": "「较低」及以上"

@@ -59,14 +59,12 @@
 
     <div class="setting-row">
       <span data-i18n="muteThresholdLabel">Play sound for</span>
-      <select id="mute-threshold-select">
-        <option value="0" data-i18n="muteNone">All messages</option>
-        <option value="1" data-i18n="muteP1">Low and above</option>
-        <option value="2" data-i18n="muteP2">Default and above</option>
-        <option value="3" data-i18n="muteP3">High and above</option>
-        <option value="4" data-i18n="muteP4">Urgent only</option>
-        <option value="all" data-i18n="muteAll">Never</option>
-      </select>
+      <span class="range-captioned">
+        <input type="range" id="sound-level-input" min="0" max="5" step="1" />
+        <span class="range-thumb-label-wrap">
+          <span id="sound-level-label" class="range-thumb-label"></span>
+        </span>
+      </span>
     </div>
 
     <div class="setting-row">

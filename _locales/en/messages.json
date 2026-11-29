@@ -57,7 +57,7 @@
     "message": "Compact"
   },
   "muteAll": {
-    "message": "Never"
+    "message": "Muted"
   },
   "muteNone": {
     "message": "All messages"
