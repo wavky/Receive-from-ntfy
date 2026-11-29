@@ -14,6 +14,9 @@
   "clearAllButton": {
     "message": "Clear all"
   },
+  "clearChannelButton": {
+    "message": "Clear channel"
+  },
   "deleteButtonTitle": {
     "message": "Delete"
   },

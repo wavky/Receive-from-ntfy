@@ -393,16 +393,45 @@ button {
   margin: 6px 0 10px;
 }
 
+.topic-count {
+  font-weight: 400;
+}
+
 .topic-chip {
+  display: inline-flex;
+  box-sizing: border-box;
+  max-width: 100%;
   background: #eef4fc;
   color: #2f80ed;
+  border: none;
   padding: 3px 9px;
   border-radius: 12px;
+  font: inherit;
   font-size: 12px;
-  text-decoration: none;
   cursor: pointer;
 }
 
 .topic-chip:hover {
   background: #dceafc;
+}
+
+.topic-chip.active {
+  background: #2f80ed;
+  color: #fff;
+}
+
+.topic-chip-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* 频道多时定宽缩略：一行放三个 */
+.topic-chips.compact .topic-chip {
+  width: calc((100% - 12px) / 3);
+}
+
+/* 被截断的文字末尾渐隐，提示后面还有内容（全称见鼠标悬停提示） */
+.topic-chip-text.truncated {
+  mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
 }

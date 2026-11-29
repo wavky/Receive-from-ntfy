@@ -55,6 +55,7 @@ const emptyHint = document.getElementById("empty-hint");
 const statusEl = document.getElementById("status");
 const topicChipsEl = document.getElementById("topic-chips");
 const topicChipsEmpty = document.getElementById("topic-chips-empty");
+const topicCountEl = document.getElementById("topic-count");
 const messageListEl = document.getElementById("message-list");
 const messageEmptyHint = document.getElementById("message-empty-hint");
 const systemNotifyToggle = document.getElementById("system-notify-toggle");
@@ -149,6 +150,7 @@ function setView(view) {
   const showSettings = view === "settings";
   mainView.classList.toggle("hidden", showSettings);
   settingsView.classList.toggle("hidden", !showSettings);
+  updateChipTruncation();
   viewToggleBtn.replaceChildren(svgToElement(showSettings ? MESSAGE_LIST_ICON : SETTINGS_ICON));
   viewToggleBtn.title = browser.i18n.getMessage(showSettings ? "backTitle" : "settingsTitle");
 }
@@ -196,18 +198,69 @@ function render(topics) {
   renderTopicChips(topics);
 }
 
+// 频道超过这个数量时，标签改成定宽缩略显示，避免订阅多了把消息列表挤到下面去
+const COMPACT_CHIP_THRESHOLD = 3;
+
+// 当前筛选的频道（null 表示显示全部）。只存在弹窗内存里，重新打开弹窗就回到全部
+let activeTopicFilter = null;
+let currentTopics = [];
+let currentMessages = [];
+
+function setTopicFilter(topic) {
+  activeTopicFilter = topic;
+  renderTopicChips(currentTopics);
+  renderMessages(currentMessages);
+}
+
 function renderTopicChips(topics) {
+  currentTopics = topics;
+  // 筛选中的频道被退订了，就退出筛选
+  if (activeTopicFilter !== null && !topics.includes(activeTopicFilter)) {
+    activeTopicFilter = null;
+    renderMessages(currentMessages);
+  }
+
   topicChipsEl.replaceChildren();
   topicChipsEmpty.style.display = topics.length === 0 ? "block" : "none";
+  topicCountEl.textContent = topics.length > 0 ? `(${topics.length})` : "";
+  topicChipsEl.classList.toggle("compact", topics.length > COMPACT_CHIP_THRESHOLD);
 
   for (const topic of topics) {
-    const chip = document.createElement("a");
+    const chip = document.createElement("button");
+    chip.type = "button";
     chip.className = "topic-chip";
-    chip.href = `https://ntfy.sh/${encodeURIComponent(topic)}`;
-    chip.target = "_blank";
-    chip.rel = "noopener noreferrer";
-    chip.textContent = topic;
+    chip.classList.toggle("active", topic === activeTopicFilter);
+    chip.title = topic;
+
+    // 文字单独包一层：渐变遮罩只加在文字上，不影响标签本身的圆角背景
+    const text = document.createElement("span");
+    text.className = "topic-chip-text";
+    text.textContent = topic;
+    chip.appendChild(text);
+
+    // 左键：切换"只看这个频道"
+    chip.addEventListener("click", () => {
+      setTopicFilter(activeTopicFilter === topic ? null : topic);
+    });
+    // 右键：打开频道的 ntfy.sh 网页
+    chip.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      browser.tabs.create({ url: `https://ntfy.sh/${encodeURIComponent(topic)}` });
+      window.close();
+    });
+
     topicChipsEl.appendChild(chip);
+  }
+
+  updateChipTruncation();
+}
+
+// 只给真的被截断的标签加渐变，短名字保持原样。
+// 主界面隐藏时（在设置页订阅新频道）量不出宽度，切回主界面时 setView 会再调一次
+function updateChipTruncation() {
+  if (mainView.classList.contains("hidden")) return;
+  for (const text of topicChipsEl.querySelectorAll(".topic-chip-text")) {
+    text.classList.toggle("truncated", text.scrollWidth > text.clientWidth);
   }
 }
 
@@ -322,9 +375,18 @@ async function runMessageAction(action, btn) {
   }
 }
 
-function renderMessages(messages) {
+function renderMessages(allMessages) {
+  currentMessages = allMessages;
+  const messages = activeTopicFilter === null
+    ? allMessages
+    : allMessages.filter((m) => m.topic === activeTopicFilter);
+
   messageListEl.replaceChildren();
   messageEmptyHint.style.display = messages.length === 0 ? "block" : "none";
+  // 筛选中时"清除全部"只清当前频道，按钮文字跟着变，免得误删其他频道的消息
+  clearMessagesBtn.textContent = browser.i18n.getMessage(
+    activeTopicFilter === null ? "clearAllButton" : "clearChannelButton"
+  );
 
   for (const msg of messages) {
     const li = document.createElement("li");
@@ -489,7 +551,14 @@ muteThresholdSelect.addEventListener("change", () => {
 });
 
 clearMessagesBtn.addEventListener("click", async () => {
-  await browser.storage.local.set({ messages: [] });
+  if (activeTopicFilter === null) {
+    await browser.storage.local.set({ messages: [] });
+    return;
+  }
+  const { messages = [] } = await browser.storage.local.get({ messages: [] });
+  await browser.storage.local.set({
+    messages: messages.filter((m) => m.topic !== activeTopicFilter)
+  });
 });
 
 function clampHistoryLimit(raw) {

@@ -14,6 +14,9 @@
   "clearAllButton": {
     "message": "清除全部"
   },
+  "clearChannelButton": {
+    "message": "清除此频道"
+  },
   "deleteButtonTitle": {
     "message": "删除"
   },
