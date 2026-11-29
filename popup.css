@@ -235,7 +235,7 @@ button {
   list-style: none;
   margin: 0;
   padding: 0;
-  max-height: 220px;
+  max-height: var(--topic-list-max-height, 220px);
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: #ccc transparent;

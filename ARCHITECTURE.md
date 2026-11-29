@@ -110,7 +110,7 @@ EventSource.onmessage
 | `systemNotifyEnabled` | `boolean` | 系统通知开关，默认 `true` |
 | `muteThreshold` | `string` | 提示音范围，优先级 ≤ N 的消息不响，默认 `"1"` |
 | `historyLimit` | `number` | 消息历史保留条数，默认 `20`，范围 1~100 |
-| `messageListHeight` | `number` | 消息列表最大高度（px），默认 `240`，范围 160~440；实际高度还会按弹窗 600px 上限自动收缩 |
+| `messageListHeight` | `number` | 消息列表最大高度（px），默认 `240`，范围 160~440；实际高度还会按弹窗 600px 上限自动收缩（`fitListHeight`，设置页的订阅列表同理，220px 封顶、最少 100px） |
 
 `messages` 数组里每条消息的结构：
 

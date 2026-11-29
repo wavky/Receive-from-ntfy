@@ -626,18 +626,29 @@ function applyListHeight(height) {
 const POPUP_MAX_HEIGHT = 600;
 let fitScheduled = false;
 
+// 设置页的订阅列表同理：设置项越来越多，订阅多了列表撑到 220px 上限时整页会超过 600px（实测约 7 个频道起），
+// 所以也按剩余空间收缩，最少保留约三行
+const TOPIC_LIST_MAX_HEIGHT = 220;
+const TOPIC_LIST_MIN_HEIGHT = 100;
+
 function fitListHeight() {
   const root = document.documentElement;
   root.style.setProperty("--message-list-max-height", `${userListHeight}px`);
-  if (mainView.classList.contains("hidden")) return;
+  root.style.setProperty("--topic-list-max-height", `${TOPIC_LIST_MAX_HEIGHT}px`);
   const overflow = root.scrollHeight - POPUP_MAX_HEIGHT;
-  if (overflow > 0) {
-    const fitted = Math.max(MIN_LIST_HEIGHT, userListHeight - overflow);
+  if (overflow <= 0) return;
+  // 从列表的实际高度里扣，而不是从上限里扣：列表内容还没撑满上限时（比如订阅 6 个，
+  // 列表约 200px、上限 220px），从上限扣出来的值仍大于实际高度，等于没收缩（实测踩过）
+  if (!mainView.classList.contains("hidden")) {
+    const fitted = Math.max(MIN_LIST_HEIGHT, messageListEl.offsetHeight - overflow);
     root.style.setProperty("--message-list-max-height", `${fitted}px`);
+  } else {
+    const fitted = Math.max(TOPIC_LIST_MIN_HEIGHT, listEl.offsetHeight - overflow);
+    root.style.setProperty("--topic-list-max-height", `${fitted}px`);
   }
 }
 
-// 消息、频道标签重新渲染后布局会变，合并到下一帧统一重算一次
+// 消息、频道（标签和设置页列表）重新渲染后布局会变，合并到下一帧统一重算一次
 function scheduleFitListHeight() {
   if (fitScheduled) return;
   fitScheduled = true;
