@@ -44,6 +44,18 @@ _locales/         # en / zh_CN / zh_TW 三套界面文案
 
 ntfy 官方提供 `/{topic}/sse` 端点，专门为这种场景设计。浏览器原生 `EventSource` 自带断线自动重连（服务端可以用 `retry:` 字段控制重连间隔），不需要手写心跳/重连逻辑。
 
+**重连兜底**
+
+`EventSource` 的自动重连并不完全可靠：实测碰到过卡在 error 状态不恢复，某些错误下它还会直接放弃重连。所以 `background.js` 额外加了几层：
+
+- **watchdog**：进入 error 状态后启动计时器，到点还没自愈就关掉连接重新 `connect()`。固定间隔 10 秒（`RECONNECT_WATCHDOG_MS`），不递增：几秒内的短暂抖动 `EventSource` 自己就能恢复，轮到 watchdog 出手的多半是持续半分钟到十几分钟的真断网，网络恢复后多快连上只取决于这个间隔；断网时请求到不了服务器，重试几乎没有开销，没必要逐步放慢。系统级断网时 Firefox 不会触发 `online`，恢复只能靠它，最多 10 秒变绿
+- **`online` 事件**：常驻后台页有 `window`，监听 `online`，系统报告网络恢复时立即重连，不干等 watchdog。典型场景是路由器重启后 Firefox 比网络先起来，首连失败
+
+- **心跳超时**：连接建立后网络被切断（拔网线、路由器断电），TCP 往往要好几分钟才判定超时，这期间 `EventSource` 不报错，状态一直是绿的，但实际已经收不到消息；Firefox 默认也不会因为网卡断开就触发 `offline`（实测停用有线和 Wi-Fi 后既不报错也不触发事件）。ntfy.sh 每 45 秒发一个 `keepalive` 帧（实测；具名事件，要用 `addEventListener("keepalive")` 才收得到，`onmessage` 收不到），超过 `HEARTBEAT_TIMEOUT_MS`（90 秒，即两个心跳周期）一帧都没收到，就认定连接已死，主动重连
+- **补收断线期间的消息**：插件自己重连时会新建 `EventSource`，不像它的自动重连那样带 `Last-Event-ID`，断线期间的消息会丢。所以记下最后一次收到帧的服务器时间（帧里的 `time` 字段，用服务器时间避免本机时钟偏差），重连 URL 带上 `?since=<time - 1>`。实测 `since=<时间戳>` 是严格大于，同一秒的消息会漏，所以退 1 秒，多补出来的重复消息由去重逻辑挡掉。只在本次运行内、订阅列表没变时才补收：浏览器重启后不补（避免一次弹出大量旧通知），换了订阅也不补
+
+`connect()` 中间有 `await`，watchdog、`online`、订阅变更可能同时触发它。每次调用领一个递增序号（`connectGeneration`），`await` 回来后发现序号已经不是最新，就放弃这次调用，避免并发开出两条 SSE 连接导致重复收消息。
+
 **多频道合并成一条连接**
 
 `background.js` 的 `connect()` 函数把所有订阅的频道用逗号拼接成一个 URL：`https://ntfy.sh/topic1,topic2/sse`。不管订阅多少个频道，始终只维护一条 SSE 连接。`storage.onChanged` 监听 `topics` 字段变化，一旦订阅列表变化就关闭旧连接、重新拼接 URL、开新连接。

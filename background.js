@@ -110,13 +110,19 @@ function isDuplicate(id) {
   return false;
 }
 
-function handleFrame(topic, raw) {
-  let data;
+function parseFrame(raw) {
+  if (typeof raw !== "string") return null;
   try {
-    data = JSON.parse(raw);
+    return JSON.parse(raw);
   } catch (e) {
-    return;
+    return null;
   }
+}
+
+function handleFrame(topic, raw) {
+  const data = parseFrame(raw);
+  if (!data) return;
+  noteAlive(data);
   // ntfy 的帧类型：open / keepalive / message，只有 message 需要处理
   if (data.event !== "message") return;
   if (isDuplicate(data.id)) return;
@@ -141,8 +147,11 @@ async function maybePlayDing(data) {
 }
 
 // EventSource 理论上会自动重连，但实测碰到过卡在 error 状态一直不恢复的情况。
-// 加一层保险：错误状态持续超过这个时间还没自愈，就直接推倒重来，不完全指望它自己恢复
-const RECONNECT_WATCHDOG_MS = 20000;
+// 加一层保险：错误状态持续一段时间还没自愈，就直接推倒重来，不完全指望它自己恢复。
+// 固定间隔、不递增：几秒内的短暂抖动 EventSource 自己就能恢复，轮到 watchdog 出手的多半是
+// 持续半分钟到十几分钟的真断网，这时网络恢复后多快连上只取决于这个间隔；
+// 断网时请求到不了服务器，重试几乎没有开销，没必要为了"别敲打服务器"逐步放慢
+const RECONNECT_WATCHDOG_MS = 10000;
 let reconnectWatchdogTimer = null;
 
 function clearReconnectWatchdog() {
@@ -152,8 +161,63 @@ function clearReconnectWatchdog() {
   }
 }
 
+function scheduleReconnectWatchdog() {
+  if (reconnectWatchdogTimer) return;
+  reconnectWatchdogTimer = setTimeout(() => {
+    reconnectWatchdogTimer = null;
+    connect();
+  }, RECONNECT_WATCHDOG_MS);
+}
+
+// 心跳超时：连接建立后网络被切断（拔网线、路由器断电），TCP 往往要好几分钟才判定超时，
+// 这期间 EventSource 不报错，状态一直是绿的，但实际已经收不到消息。
+// ntfy.sh 每 45 秒发一个 keepalive 帧（实测），超过两个周期一帧都没收到，就认定连接已死，主动重连
+const HEARTBEAT_TIMEOUT_MS = 90000;
+let heartbeatTimer = null;
+
+function clearHeartbeat() {
+  if (heartbeatTimer) {
+    clearTimeout(heartbeatTimer);
+    heartbeatTimer = null;
+  }
+}
+
+function resetHeartbeat() {
+  clearHeartbeat();
+  const generation = connectGeneration;
+  heartbeatTimer = setTimeout(() => {
+    heartbeatTimer = null;
+    if (generation !== connectGeneration) return;
+    setStatus("error");
+    connect();
+  }, HEARTBEAT_TIMEOUT_MS);
+}
+
+// 补收断线期间的消息：记下最后一次从服务器收到帧的时间（用服务器给的 time，避免本机时钟偏差），
+// 插件自己重连时带上 since=，让 ntfy 把这段时间的消息补发过来。
+// since 是严格大于，同一秒内的消息会被漏掉，所以往前退 1 秒，多出来的重复消息由 isDuplicate 挡掉。
+// 只在本次运行内、订阅列表没变时才补收：浏览器重启后不补（避免一次性弹出大量旧通知），
+// 换了订阅也不补（新频道没有"断线"可言）
+let lastServerTime = null;
+let lastServerTopicsKey = null;
+let currentTopicsKey = null;
+
+function noteAlive(data) {
+  if (data && typeof data.time === "number") {
+    lastServerTime = data.time;
+    lastServerTopicsKey = currentTopicsKey;
+  }
+  resetHeartbeat();
+}
+
+// connect() 中间有 await，watchdog、online 事件、订阅变更可能同时触发它。
+// 每次调用领一个序号，await 回来后发现已经有更新的调用，就放弃自己这次，避免并发开出两条 SSE
+let connectGeneration = 0;
+
 async function connect() {
+  const generation = ++connectGeneration;
   clearReconnectWatchdog();
+  clearHeartbeat();
 
   if (es) {
     es.close();
@@ -161,36 +225,52 @@ async function connect() {
   }
 
   const topics = await getTopics();
+  if (generation !== connectGeneration) return;
   if (topics.length === 0) {
     await setStatus("idle");
     return;
   }
 
-  const url = `${NTFY_BASE}/${topics.map(encodeURIComponent).join(",")}/sse`;
+  const topicsKey = topics.join(",");
+  currentTopicsKey = topicsKey;
+  let url = `${NTFY_BASE}/${topics.map(encodeURIComponent).join(",")}/sse`;
+  if (lastServerTime !== null && lastServerTopicsKey === topicsKey) {
+    url += `?since=${lastServerTime - 1}`;
+  }
   await setStatus("connecting");
+  if (generation !== connectGeneration) return;
 
   es = new EventSource(url);
 
-  es.onopen = () => {
+  // 注意：ntfy 的 open 帧是具名 SSE 事件 "open"，和 EventSource 原生的连接建立事件同名，
+  // 两者都会进 onopen；原生事件没有 data，parseFrame 会返回 null，noteAlive 只重置心跳计时
+  es.onopen = (event) => {
     clearReconnectWatchdog();
     setStatus("open");
+    noteAlive(parseFrame(event.data));
   };
 
+  es.addEventListener("keepalive", (event) => {
+    noteAlive(parseFrame(event.data));
+  });
+
   es.onmessage = (event) => {
-    handleFrame(topics.join(","), event.data);
+    handleFrame(topicsKey, event.data);
   };
 
   es.onerror = () => {
     // EventSource 会自动重连，这里先只更新状态；如果一直没恢复，watchdog 会强制重连
+    clearHeartbeat();
     setStatus("error");
-    if (!reconnectWatchdogTimer) {
-      reconnectWatchdogTimer = setTimeout(() => {
-        reconnectWatchdogTimer = null;
-        connect();
-      }, RECONNECT_WATCHDOG_MS);
-    }
+    scheduleReconnectWatchdog();
   };
 }
+
+// 系统报告网络恢复时立即重连，不干等 watchdog（比如路由器重启后，Firefox 比网络先起来的情况）
+window.addEventListener("online", () => {
+  if (es && es.readyState === EventSource.OPEN) return;
+  connect();
+});
 
 browser.notifications.onClicked.addListener((id) => {
   const url = clickTargets.get(id);
