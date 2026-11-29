@@ -57,25 +57,25 @@
     "message": "Compact"
   },
   "muteAll": {
-    "message": "Mute all"
+    "message": "Never"
   },
   "muteNone": {
-    "message": "Never mute"
+    "message": "All messages"
   },
   "muteP1": {
-    "message": "Priority 1 (quiet)"
+    "message": "Low and above"
   },
   "muteP2": {
-    "message": "Priority ≤ 2"
+    "message": "Default and above"
   },
   "muteP3": {
-    "message": "Priority ≤ 3 (ntfy default)"
+    "message": "High and above"
   },
   "muteP4": {
-    "message": "Priority ≤ 4"
+    "message": "Urgent only"
   },
   "muteThresholdLabel": {
-    "message": "Mute sound threshold"
+    "message": "Play sound for"
   },
   "noChannelsHint": {
     "message": "No channels subscribed yet"

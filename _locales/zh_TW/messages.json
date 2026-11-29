@@ -57,25 +57,25 @@
     "message": "緊湊"
   },
   "muteAll": {
-    "message": "全部靜音"
+    "message": "從不"
   },
   "muteNone": {
-    "message": "不靜音"
+    "message": "所有訊息"
   },
   "muteP1": {
-    "message": "優先級 1(安靜)"
+    "message": "「較低」及以上"
   },
   "muteP2": {
-    "message": "優先級 ≤ 2"
+    "message": "「預設」及以上"
   },
   "muteP3": {
-    "message": "優先級 ≤ 3(ntfy 預設)"
+    "message": "「較高」及以上"
   },
   "muteP4": {
-    "message": "優先級 ≤ 4"
+    "message": "僅「緊急」"
   },
   "muteThresholdLabel": {
-    "message": "提示音靜音門檻"
+    "message": "播放提示音"
   },
   "noChannelsHint": {
     "message": "尚未訂閱任何頻道"

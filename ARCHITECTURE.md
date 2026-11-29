@@ -88,7 +88,9 @@ EventSource.onmessage
 
 **提示音**：`playDing()` 用 `AudioContext` + `OscillatorNode` 现场合成一个短促的双音效果（880Hz → 1318.5Hz），不依赖任何外部音频文件。每次播放创建新的 `AudioContext`，播放结束后立即 `close()`，不会常驻占用音频资源。
 
-**静音阈值**：`muteThreshold` 存的是字符串，`"0"` 不静音，`"1"`~`"4"` 表示"优先级 ≤ N 的消息静音"，`"all"` 不管优先级一律静音。默认 `"1"`，对应 ntfy 自己"优先级 1 = 安静消息"的语义。
+**提示音范围**（设置页"播放提示音"）：`muteThreshold` 存的是字符串，`"0"` 所有消息都响，`"1"`~`"4"` 表示"优先级 ≤ N 的消息不响"，`"all"` 一律不响。界面上按正向表述显示成"所有消息 /「较低」及以上 /「默认」及以上 /「较高」及以上 / 仅「紧急」/ 从不"，比"静音阈值 ≤ N"直观，存储值没变。默认 `"1"`（「较低」及以上），对应 ntfy 自己"优先级 1 = 静默消息"的语义：ntfy App 对这一级不响铃不振动，发送方设成最低就是在表达"别打扰我"。
+
+消息没带 `priority` 字段时按 3（默认）判断——ntfy 对默认优先级的消息不带这个字段，如果直接当成"没有优先级"放行，选"「较高」及以上"时普通消息照样会响。
 
 **通知标题**：系统通知的 `title` 字段用 `data.title || topic` 兜底（消息没设标题就显示频道名），前面拼一个 `(ntfy)` / `(ntfy叮)` 品牌前缀（跟随界面语言）。这么设计是因为 Firefox 的 `browser.notifications.create()` 只支持 `type`/`title`/`message`/`iconUrl` 四个字段（[MDN 确认过](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/notifications/create)），没有独立的副标题/来源字段，`contextMessage` 在 Firefox 里完全不生效，删掉了。
 
@@ -103,8 +105,9 @@ EventSource.onmessage
 | `status` | `string` | 连接状态：`idle`/`connecting`/`open`/`error` |
 | `unreadCount` | `number` | 未读数，弹窗打开时清零 |
 | `systemNotifyEnabled` | `boolean` | 系统通知开关，默认 `true` |
-| `muteThreshold` | `string` | 提示音静音阈值，默认 `"1"` |
+| `muteThreshold` | `string` | 提示音范围，优先级 ≤ N 的消息不响，默认 `"1"` |
 | `historyLimit` | `number` | 消息历史保留条数，默认 `20`，范围 1~100 |
+| `messageListHeight` | `number` | 消息列表最大高度（px），默认 `240`，范围 160~440；实际高度还会按弹窗 600px 上限自动收缩 |
 
 `messages` 数组里每条消息的结构：
 

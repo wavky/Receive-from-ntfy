@@ -140,7 +140,10 @@ async function maybePlayDing(data) {
   // "all" 表示不管优先级一律静音；数字表示 <= 该优先级的消息静音，0 表示不静音
   if (muteThreshold === "all") return;
   const threshold = Number(muteThreshold);
-  if (threshold > 0 && typeof data.priority === "number" && data.priority <= threshold) {
+  // ntfy 对默认优先级（3）的消息不带 priority 字段（实测），缺省时按 3 处理，
+  // 否则选"较高及以上才响"时普通消息照样会响
+  const priority = typeof data.priority === "number" ? data.priority : 3;
+  if (threshold > 0 && priority <= threshold) {
     return;
   }
   playDing();

@@ -57,25 +57,25 @@
     "message": "紧凑"
   },
   "muteAll": {
-    "message": "全部静音"
+    "message": "从不"
   },
   "muteNone": {
-    "message": "不静音"
+    "message": "所有消息"
   },
   "muteP1": {
-    "message": "优先级 1(安静)"
+    "message": "「较低」及以上"
   },
   "muteP2": {
-    "message": "优先级 ≤ 2"
+    "message": "「默认」及以上"
   },
   "muteP3": {
-    "message": "优先级 ≤ 3(ntfy 默认)"
+    "message": "「较高」及以上"
   },
   "muteP4": {
-    "message": "优先级 ≤ 4"
+    "message": "仅「紧急」"
   },
   "muteThresholdLabel": {
-    "message": "提示音静音阈值"
+    "message": "播放提示音"
   },
   "noChannelsHint": {
     "message": "还没有订阅任何频道"
