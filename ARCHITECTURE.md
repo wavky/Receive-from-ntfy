@@ -204,7 +204,15 @@ ntfy 的 `Actions` 字段支持 `view`（跳链接）、`http`（发请求）、
 
 ## 本地开发与调试
 
-1. `about:debugging#/runtime/this-firefox` → "临时载入附加组件" → 选 `manifest.json`
-2. 改了 `background.js` 需要点"重新载入"；改了 `manifest.json`（尤其是权限）必须先"移除"再重新走一遍"临时载入"，否则新权限不生效；改了 `popup.*` 只需要重新打开弹窗
-3. 调试弹窗本身的 Console：弹窗默认失焦就关闭，去开发者工具的"⋮"更多工具菜单里勾选"Disable Popup Auto-Hide"（对应 `about:config` 的 `ui.popup.disable_autohide`），弹窗才会保持打开，能在 `about:debugging` 打开的工具箱里看到它的 Debugger/Console
-4. 快速发测试消息：`curl -d "消息内容" -H "Title: 标题" https://ntfy.sh/你订阅的频道名`，附加字段参考 [ntfy 官方文档](https://docs.ntfy.sh/publish/)
+1. **首选 `web-ext run`**（需要 `npm i -g web-ext`）：在插件目录运行 `web-ext run --ignore-files "screenshots" "web-ext-artifacts" "*.md"`，会启动一个干净的临时 Firefox 配置并自动载入插件，改了文件自动重新载入。临时配置和日常用的 Firefox 互不影响，不会顶替已安装的商店版；里面没有订阅，要先在弹窗里订阅一个频道
+2. 备用：`about:debugging#/runtime/this-firefox` → "临时载入附加组件" → 选 `manifest.json`。改了 `background.js` 点"重新载入"；改了 `manifest.json`（尤其是权限）要先"移除"再重新临时载入；改了 `popup.*` 重新打开弹窗即可。注意手动临时载入的开发版会顶替同 ID 的商店版，要重启 Firefox 才恢复
+3. 重新载入后样式或文案没变：扩展页面的 CSS 和 `_locales` 语言包会被缓存，把 `manifest.json` 的 `version` 加一再重新载入
+4. 调试弹窗本身的 Console：弹窗默认失焦就关闭，去开发者工具的"⋮"更多工具菜单里勾选"Disable Popup Auto-Hide"（对应 `about:config` 的 `ui.popup.disable_autohide`），再在 `about:debugging` 打开的工具箱里看 Debugger/Console
+5. 提交 AMO 前跑 `web-ext lint`，跟 AMO 自动审核是同一套规则
+
+本插件的测试小技巧：
+
+- 快速发测试消息：`curl -d "消息内容" -H "Title: 标题" https://ntfy.sh/你订阅的频道名`，附加字段参考 [ntfy 官方文档](https://docs.ntfy.sh/publish/)
+- 测断线重连（见上文“重连兜底”），两种断网方式测的是不同路径：
+  - **Firefox「文件 → 离线工作」**：Firefox 会主动关掉连接，并触发 `offline`/`online`，测的是“网络恢复立即重连”和“补收断线期间的消息”。只影响这一个 Firefox 进程，离线期间可以用本机 `curl` 或另一个 Firefox 往频道发消息，恢复后应补收到且只通知一次
+  - **系统级断网**：测的是心跳超时和 watchdog。只断 Wi-Fi 不够（有网线时不会离线），要把有线和 Wi-Fi 一起停用：`sudo networksetup -setnetworkserviceenabled "Ethernet" off`（`"Wi-Fi"` 同理，恢复改成 `on`）。预期：断网后 45~90 秒变红；恢复后 10~15 秒变绿（watchdog 间隔 10 秒，加上网卡重新拿 IP 的几秒）
