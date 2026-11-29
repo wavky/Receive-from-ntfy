@@ -2,6 +2,11 @@ const TOPIC_RE = /^[a-zA-Z0-9_-]+$/;
 const DEFAULT_HISTORY_LIMIT = 20;
 const MIN_HISTORY_LIMIT = 1;
 const MAX_HISTORY_LIMIT = 100;
+// 消息列表最大高度（像素）。Firefox 弹窗整体上限 600px，减去标题栏、频道区等，
+// 上限取 440 基本不会把弹窗撑出滚动条
+const DEFAULT_LIST_HEIGHT = 240;
+const MIN_LIST_HEIGHT = 160;
+const MAX_LIST_HEIGHT = 440;
 
 // 支持直接输入频道名，也支持粘贴完整/不完整的 ntfy.sh 链接
 function extractTopic(raw) {
@@ -63,6 +68,7 @@ const muteThresholdSelect = document.getElementById("mute-threshold-select");
 const clearMessagesBtn = document.getElementById("clear-messages");
 const historyLimitInput = document.getElementById("history-limit-input");
 const historyLimitValueInput = document.getElementById("history-limit-value");
+const listHeightInput = document.getElementById("list-height-input");
 const mainView = document.getElementById("main-view");
 const settingsView = document.getElementById("settings-view");
 const viewToggleBtn = document.getElementById("view-toggle");
@@ -151,6 +157,7 @@ function setView(view) {
   mainView.classList.toggle("hidden", showSettings);
   settingsView.classList.toggle("hidden", !showSettings);
   updateChipTruncation();
+  fitListHeight();
   viewToggleBtn.replaceChildren(svgToElement(showSettings ? MESSAGE_LIST_ICON : SETTINGS_ICON));
   viewToggleBtn.title = browser.i18n.getMessage(showSettings ? "backTitle" : "settingsTitle");
 }
@@ -253,6 +260,7 @@ function renderTopicChips(topics) {
   }
 
   updateChipTruncation();
+  scheduleFitListHeight();
 }
 
 // 只给真的被截断的标签加渐变，短名字保持原样。
@@ -383,6 +391,7 @@ function renderMessages(allMessages) {
 
   messageListEl.replaceChildren();
   messageEmptyHint.style.display = messages.length === 0 ? "block" : "none";
+  scheduleFitListHeight();
   // 筛选中时"清除全部"只清当前频道，按钮文字跟着变，免得误删其他频道的消息
   clearMessagesBtn.textContent = browser.i18n.getMessage(
     activeTopicFilter === null ? "clearAllButton" : "clearChannelButton"
@@ -598,6 +607,59 @@ historyLimitValueInput.addEventListener("change", () => {
   commitHistoryLimit(clampHistoryLimit(historyLimitValueInput.value));
 });
 
+function clampListHeight(raw) {
+  let height = parseInt(raw, 10);
+  if (!Number.isFinite(height)) height = DEFAULT_LIST_HEIGHT;
+  return Math.min(MAX_LIST_HEIGHT, Math.max(MIN_LIST_HEIGHT, height));
+}
+
+// 用户设定的列表高度；实际生效的高度还要受弹窗剩余空间限制，见 fitListHeight
+let userListHeight = DEFAULT_LIST_HEIGHT;
+
+function applyListHeight(height) {
+  userListHeight = height;
+  fitListHeight();
+}
+
+// Firefox 弹窗最高 600px，内容超出后整个弹窗出现竖向滚动条，滚动条再挤占宽度又引出横向滚动条。
+// 标题栏、频道标签（订阅越多行数越多）等占的高度不固定，所以不能只靠固定上限：
+// 先按用户设定值排版，量出整页超出 600 多少，再从列表高度里扣掉
+const POPUP_MAX_HEIGHT = 600;
+let fitScheduled = false;
+
+function fitListHeight() {
+  const root = document.documentElement;
+  root.style.setProperty("--message-list-max-height", `${userListHeight}px`);
+  if (mainView.classList.contains("hidden")) return;
+  const overflow = root.scrollHeight - POPUP_MAX_HEIGHT;
+  if (overflow > 0) {
+    const fitted = Math.max(MIN_LIST_HEIGHT, userListHeight - overflow);
+    root.style.setProperty("--message-list-max-height", `${fitted}px`);
+  }
+}
+
+// 消息、频道标签重新渲染后布局会变，合并到下一帧统一重算一次
+function scheduleFitListHeight() {
+  if (fitScheduled) return;
+  fitScheduled = true;
+  requestAnimationFrame(() => {
+    fitScheduled = false;
+    fitListHeight();
+  });
+}
+
+function commitListHeight(height) {
+  listHeightInput.value = height;
+  applyListHeight(height);
+  browser.storage.local.set({ messageListHeight: height });
+}
+
+// 不显示具体数值（实际高度还受弹窗剩余空间限制，数字没有意义），只在两端标"紧凑/最大"。
+// 松手（change）才落盘
+listHeightInput.addEventListener("change", () => {
+  commitListHeight(clampListHeight(listHeightInput.value));
+});
+
 browser.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
   if (changes.topics) render(changes.topics.newValue || []);
@@ -606,15 +668,25 @@ browser.storage.onChanged.addListener((changes, area) => {
 });
 
 (async () => {
-  const { topics, status, messages, systemNotifyEnabled, muteThreshold, historyLimit } =
-    await browser.storage.local.get({
-      topics: [],
-      status: "idle",
-      messages: [],
-      systemNotifyEnabled: true,
-      muteThreshold: "1",
-      historyLimit: DEFAULT_HISTORY_LIMIT
-    });
+  const {
+    topics,
+    status,
+    messages,
+    systemNotifyEnabled,
+    muteThreshold,
+    historyLimit,
+    messageListHeight
+  } = await browser.storage.local.get({
+    topics: [],
+    status: "idle",
+    messages: [],
+    systemNotifyEnabled: true,
+    muteThreshold: "1",
+    historyLimit: DEFAULT_HISTORY_LIMIT,
+    messageListHeight: DEFAULT_LIST_HEIGHT
+  });
+  applyListHeight(messageListHeight);
+  listHeightInput.value = messageListHeight;
   render(topics);
   renderStatus(status);
   renderMessages(messages);

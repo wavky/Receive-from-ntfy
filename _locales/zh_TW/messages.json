@@ -47,6 +47,15 @@
   "historyLimitLabel": {
     "message": "歷史訊息保留筆數"
   },
+  "listHeightLabel": {
+    "message": "訊息列表高度"
+  },
+  "listHeightMaxCaption": {
+    "message": "最大"
+  },
+  "listHeightMinCaption": {
+    "message": "緊湊"
+  },
   "muteAll": {
     "message": "全部靜音"
   },

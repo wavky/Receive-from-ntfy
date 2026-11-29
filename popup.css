@@ -132,6 +132,32 @@ h1 {
   width: 110px;
 }
 
+/* 带数字框的滑块定宽，和下面带两端文字的滑块对齐：110 + 间距 6 + 数字框 40 = 156 */
+.range-wrap input[type="range"] {
+  width: 110px;
+  margin: 0;
+}
+
+/* 不显示数值、两端标文字的滑块（消息列表高度） */
+.range-captioned {
+  display: flex;
+  flex-direction: column;
+  width: 156px;
+}
+
+.range-captioned input[type="range"] {
+  width: 100%;
+  margin: 0;
+}
+
+.range-captions {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #999;
+  line-height: 1.2;
+}
+
 .range-value {
   width: 40px;
   text-align: right;
@@ -229,7 +255,7 @@ button {
   list-style: none;
   margin: 0;
   padding: 0;
-  max-height: 240px;
+  max-height: var(--message-list-max-height, 240px);
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: #ccc transparent;

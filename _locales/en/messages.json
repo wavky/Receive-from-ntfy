@@ -47,6 +47,15 @@
   "historyLimitLabel": {
     "message": "Message history to keep"
   },
+  "listHeightLabel": {
+    "message": "Message list height"
+  },
+  "listHeightMaxCaption": {
+    "message": "Max"
+  },
+  "listHeightMinCaption": {
+    "message": "Compact"
+  },
   "muteAll": {
     "message": "Mute all"
   },
