@@ -36,6 +36,7 @@
         id="topic-input"
         type="text"
         data-i18n-placeholder="topicInputPlaceholder"
+        data-i18n-title="topicInputTitle"
         placeholder="Channel name or ntfy.sh link, e.g. my-alerts"
         autocomplete="off"
         required
@@ -65,10 +66,10 @@
     <label class="setting-row checkbox-row">
       <input type="checkbox" id="system-notify-toggle" />
       <span data-i18n="systemNotifyLabel">System notifications</span>
+      <span id="system-notify-info" class="info-mark" data-i18n-title="systemNotifyHint" title="Make sure Firefox is allowed to show notifications in your system's notification settings.">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="7" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+      </span>
     </label>
-    <p class="hint-small" data-i18n="systemNotifyHint">
-      After enabling, make sure Firefox is allowed to show notifications in your system's notification settings, otherwise nothing will pop up.
-    </p>
 
     <div class="setting-row">
       <span data-i18n="muteThresholdLabel">Play sound for</span>

@@ -220,13 +220,16 @@
     "message": "Subscribed channels"
   },
   "systemNotifyHint": {
-    "message": "After enabling, make sure Firefox is allowed to show notifications in your system's notification settings, otherwise nothing will pop up."
+    "message": "Make sure Firefox is allowed to show notifications in your system's notification settings."
   },
   "systemNotifyLabel": {
     "message": "System notifications"
   },
   "topicInputPlaceholder": {
     "message": "Channel name or URL"
+  },
+  "topicInputTitle": {
+    "message": "Public channel: enter the channel name, e.g. my-alerts\nSelf-hosted server: enter the full link, e.g. https://ntfy.example.com/my-alerts"
   },
   "unsubscribeButton": {
     "message": "Unsubscribe"

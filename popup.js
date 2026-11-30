@@ -911,6 +911,9 @@ form.addEventListener("submit", async (e) => {
   input.value = "";
 });
 
+// 感叹号标记在 label 里，点它不要顺带切换勾选框，它只负责悬停显示提示
+document.getElementById("system-notify-info").addEventListener("click", (e) => e.preventDefault());
+
 systemNotifyToggle.addEventListener("change", () => {
   browser.storage.local.set({ systemNotifyEnabled: systemNotifyToggle.checked });
 });

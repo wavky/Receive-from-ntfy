@@ -29,7 +29,8 @@ popup.html/js/css # 弹窗界面：主视图(消息列表) + 设置视图
 backup.html/js/css # 备份与恢复页（独立标签页）
 shared.js         # 后台、弹窗、备份页共用的常量、订阅标识解析、校验、i18n 填充
 emoji-map.js      # Tags 短码 -> emoji 字符对照表，独立静态数据文件
-icons/icon.svg    # 工具栏图标，原创设计
+icons/icon.svg    # 插件图标（扩展管理页、商店），原创设计
+icons/toolbar.svg # 工具栏按钮专用图标
 _locales/         # en / zh_CN / zh_TW 三套界面文案
 ```
 
@@ -185,6 +186,8 @@ EventSource.onmessage
 ## 图标与 SVG 渲染
 
 `icons/icon.svg` 是原创设计：主体形状参考了 ntfy 官方 logo 的聊天气泡造型，配色和内容（`>‿<` 表情）是自己画的，没有直接复用官方素材（发布到商店的插件不能用别的产品的 Logo 暗示官方关联）。
+
+工具栏按钮用单独的 `icons/toolbar.svg`：图形相同，但 `viewBox` 收紧到刚好包住气泡（原图四周留白较多，16px 下气泡只有约 13×11px，显得小），五官线条也加粗约 20%，小尺寸下更清楚。扩展管理页、商店页尺寸大，仍用带留白的 `icon.svg`。
 
 弹窗里的功能性图标（设置齿轮、返回列表、附件回形针、优先级箭头）都是内联 SVG 字符串常量，运行时用 `DOMParser` 解析成真实 DOM 节点插入页面，**没有用 `innerHTML`**——这是为了过 AMO 的自动化代码扫描（linter 会无差别拦截任何 `.innerHTML =` 赋值，哪怕内容是完全可信的硬编码字符串）。
 

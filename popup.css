@@ -722,3 +722,20 @@ button {
   color: #888;
   white-space: nowrap;
 }
+
+/* 设置项旁的感叹号标记，悬停显示说明（代替常驻的说明文字） */
+.info-mark {
+  display: inline-flex;
+  align-items: center;
+  color: #aaa;
+  cursor: help;
+}
+
+.info-mark:hover {
+  color: #666;
+}
+
+.info-mark svg {
+  width: 14px;
+  height: 14px;
+}

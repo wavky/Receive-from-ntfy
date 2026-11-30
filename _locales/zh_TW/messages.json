@@ -220,13 +220,16 @@
     "message": "已訂閱頻道"
   },
   "systemNotifyHint": {
-    "message": "開啟後請確認系統「通知」設定裡已允許 Firefox 跳出通知，否則擴充功能也無法顯示"
+    "message": "請確認系統「通知」設定裡已允許 Firefox 跳出通知"
   },
   "systemNotifyLabel": {
     "message": "系統通知"
   },
   "topicInputPlaceholder": {
     "message": "頻道名稱或頻道連結，例如 my-alerts"
+  },
+  "topicInputTitle": {
+    "message": "訂閱公開頻道：輸入頻道名稱，例如 my-alerts\n訂閱自架伺服器頻道：輸入完整連結，例如 https://ntfy.example.com/my-alerts"
   },
   "unsubscribeButton": {
     "message": "取消訂閱"
