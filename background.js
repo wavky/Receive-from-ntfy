@@ -337,6 +337,8 @@ async function syncConnections() {
   const byServer = new Map();
   for (const key of topics) {
     const { server, topic } = parseSubscription(key);
+    // 旧版本没校验长度，存储里可能有超长频道名：跳过它，免得拖垮同一服务器的其他频道
+    if (!TOPIC_RE.test(topic)) continue;
     if (!byServer.has(server)) byServer.set(server, []);
     byServer.get(server).push(topic);
   }

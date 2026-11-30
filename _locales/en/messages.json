@@ -60,7 +60,7 @@
     "message": "Please enter a channel name or link"
   },
   "errInvalidTopic": {
-    "message": "Could not parse a valid channel name (letters, numbers, underscores and hyphens only)"
+    "message": "Could not parse a valid channel name (letters, numbers, underscores and hyphens only, up to 64 characters)"
   },
   "errInvalidLink": {
     "message": "Unrecognized link"

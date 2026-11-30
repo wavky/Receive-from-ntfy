@@ -249,11 +249,23 @@ button {
   border-bottom: none;
 }
 
+#topic-list li {
+  gap: 8px;
+}
+
 #topic-list li button {
+  flex-shrink: 0;
+  white-space: nowrap;
   background: none;
   border: none;
   color: #d9534f;
   font-size: 13px;
+}
+
+/* 设置页的订阅列表优先完整显示：频道名、服务器地址太长时折行（任意位置断开），不截断。
+   "取消订阅"按钮固定不折行 */
+.topic-list-name {
+  overflow-wrap: anywhere;
 }
 
 #message-list {
@@ -288,6 +300,7 @@ button {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   color: #999;
   font-size: 12px;
   margin-bottom: 2px;
@@ -298,6 +311,17 @@ button {
   align-items: center;
   gap: 4px;
   min-width: 0;
+}
+
+/* 频道名固定一行，太长时截断（被截断的末尾渐隐，见 popup.js updateChipTruncation） */
+.msg-topic {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.msg-topic.truncated {
+  mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
 }
 
 .msg-icon {
@@ -324,6 +348,8 @@ button {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .msg-attach {
@@ -477,9 +503,7 @@ button {
 .topic-server {
   color: #999;
   font-size: 11px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 /* 自建服务器的频道标签：主题绿 */

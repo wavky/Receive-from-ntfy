@@ -201,7 +201,7 @@ function render(topics) {
     const li = document.createElement("li");
 
     const name = document.createElement("a");
-    name.className = "topic-link";
+    name.className = "topic-link topic-list-name";
     name.href = topicPageUrl(topic);
     name.target = "_blank";
     name.rel = "noopener noreferrer";
@@ -246,6 +246,7 @@ function render(topics) {
   renderTopicChips(topics);
   renderServers(topics);
   renderStatusTooltip();
+  updateServerNameTruncation();
 }
 
 // 自建服务器的登录：每个用到的非 ntfy.sh 服务器一项，小圆点是这台服务器的连接状态。
@@ -460,7 +461,8 @@ async function renderServers(topics) {
 // 域名太长被截断时末尾渐隐（和频道标签同一套做法），完整地址见悬停提示。
 // 收起时量不出宽度，展开时再调一次
 function updateServerNameTruncation() {
-  if (!serverAuthExpanded || settingsView.classList.contains("hidden")) return;
+  if (settingsView.classList.contains("hidden")) return;
+  if (!serverAuthExpanded) return;
   for (const name of serverListEl.querySelectorAll(".server-name")) {
     name.classList.toggle("truncated", name.scrollWidth > name.clientWidth);
   }
@@ -544,6 +546,10 @@ function updateChipTruncation() {
   if (mainView.classList.contains("hidden")) return;
   for (const text of topicChipsEl.querySelectorAll(".topic-chip-text")) {
     text.classList.toggle("truncated", text.scrollWidth > text.clientWidth);
+  }
+  // 消息列表里的频道名同理：固定一行，被截断的才加渐隐（全称见悬停提示）
+  for (const name of messageListEl.querySelectorAll(".msg-topic")) {
+    name.classList.toggle("truncated", name.scrollWidth > name.clientWidth);
   }
 }
 
@@ -753,7 +759,7 @@ function renderMessages(allMessages) {
     const top = document.createElement("div");
     top.className = "msg-top";
     const topicSpan = document.createElement("a");
-    topicSpan.className = "topic-link";
+    topicSpan.className = "topic-link msg-topic";
     topicSpan.href = topicPageUrl(msg.topic);
     topicSpan.target = "_blank";
     topicSpan.rel = "noopener noreferrer";
@@ -879,6 +885,7 @@ function renderMessages(allMessages) {
 
     messageListEl.appendChild(li);
   }
+  updateChipTruncation();
 }
 
 form.addEventListener("submit", async (e) => {
