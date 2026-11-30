@@ -8,6 +8,24 @@
   "actionSent": {
     "message": "Sent"
   },
+  "authPasswordPlaceholder": {
+    "message": "Password"
+  },
+  "authTokenPlaceholder": {
+    "message": "Access token (tk_…)"
+  },
+  "authTypeBasic": {
+    "message": "Username and password"
+  },
+  "authTypeNone": {
+    "message": "No sign-in"
+  },
+  "authTypeToken": {
+    "message": "Access token"
+  },
+  "authUsernamePlaceholder": {
+    "message": "Username"
+  },
   "backTitle": {
     "message": "Back"
   },
@@ -17,38 +35,47 @@
   "backupOpenButton": {
     "message": "Backup & restore…"
   },
+  "cancelButton": {
+    "message": "Cancel"
+  },
   "clearAllButton": {
     "message": "Clear all"
   },
   "clearChannelButton": {
     "message": "Clear channel"
   },
+  "confirmButton": {
+    "message": "OK"
+  },
   "deleteButtonTitle": {
     "message": "Delete"
+  },
+  "editSignInTitle": {
+    "message": "Change sign-in"
   },
   "errAlreadySubscribed": {
     "message": "Already subscribed to this channel"
   },
   "errEmptyInput": {
-    "message": "Please enter a channel name or ntfy.sh link"
+    "message": "Please enter a channel name or link"
   },
   "errInvalidTopic": {
     "message": "Could not parse a valid channel name (letters, numbers, underscores and hyphens only)"
   },
-  "errNotNtfyLink": {
-    "message": "Only ntfy.sh links are supported"
+  "errInvalidLink": {
+    "message": "Unrecognized link"
   },
   "exportButton": {
     "message": "Export backup file"
   },
   "exportDesc": {
-    "message": "Save your subscribed channels and settings to a file. Message history is not included."
+    "message": "Save your subscribed channels and settings to a file. Message history is not included. Sign-in credentials for self-hosted servers are included, so keep the file safe."
   },
   "exportHeading": {
     "message": "Export"
   },
   "extDescription": {
-    "message": "Subscribe to public ntfy.sh topics and get desktop notifications for new messages."
+    "message": "Subscribe to ntfy.sh or self-hosted ntfy topics and get desktop notifications for new messages."
   },
   "extName": {
     "message": "Receive from ntfy"
@@ -124,6 +151,9 @@
       }
     }
   },
+  "publicServerLabel": {
+    "message": "ntfy.sh (public)"
+  },
   "recentMessagesHeading": {
     "message": "Recent messages"
   },
@@ -150,8 +180,32 @@
       }
     }
   },
+  "serverAuthHeading": {
+    "message": "Server sign-in"
+  },
+  "serverAuthHint": {
+    "message": "Only needed if the server requires sign-in."
+  },
+  "serverErrorHint": {
+    "message": "Connection failed. Check the sign-in details."
+  },
   "settingsTitle": {
     "message": "Settings"
+  },
+  "signInButton": {
+    "message": "Sign in"
+  },
+  "statusConnecting": {
+    "message": "Connecting"
+  },
+  "statusError": {
+    "message": "Connection failed"
+  },
+  "statusIdle": {
+    "message": "Not connected"
+  },
+  "statusOpen": {
+    "message": "Connected"
   },
   "statusTitle": {
     "message": "Connection status"

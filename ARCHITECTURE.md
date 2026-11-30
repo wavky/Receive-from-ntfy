@@ -24,10 +24,10 @@
 
 ```
 manifest.json     # Manifest V2 描述文件
-background.js     # 常驻后台：SSE 连接、去重、通知、提示音、消息持久化
+background.js     # 常驻后台：按服务器分组的 SSE 连接、去重、通知、提示音、消息持久化
 popup.html/js/css # 弹窗界面：主视图(消息列表) + 设置视图
 backup.html/js/css # 备份与恢复页（独立标签页）
-shared.js         # 弹窗和备份页共用的常量、校验、i18n 填充
+shared.js         # 后台、弹窗、备份页共用的常量、订阅标识解析、校验、i18n 填充
 emoji-map.js      # Tags 短码 -> emoji 字符对照表，独立静态数据文件
 icons/icon.svg    # 工具栏图标，原创设计
 _locales/         # en / zh_CN / zh_TW 三套界面文案
@@ -54,14 +54,26 @@ ntfy 官方提供 `/{topic}/sse` 端点，专门为这种场景设计。浏览�
 - **watchdog**：进入 error 状态后启动计时器，到点还没自愈就关掉连接重新 `connect()`。固定间隔 10 秒（`RECONNECT_WATCHDOG_MS`），不递增：几秒内的短暂抖动 `EventSource` 自己就能恢复，轮到 watchdog 出手的多半是持续半分钟到十几分钟的真断网，网络恢复后多快连上只取决于这个间隔；断网时请求到不了服务器，重试几乎没有开销，没必要逐步放慢。系统级断网时 Firefox 不会触发 `online`，恢复只能靠它，最多 10 秒变绿
 - **`online` 事件**：常驻后台页有 `window`，监听 `online`，系统报告网络恢复时立即重连，不干等 watchdog。典型场景是路由器重启后 Firefox 比网络先起来，首连失败
 
-- **心跳超时**：连接建立后网络被切断（拔网线、路由器断电），TCP 往往要好几分钟才判定超时，这期间 `EventSource` 不报错，状态一直是绿的，但实际已经收不到消息；Firefox 默认也不会因为网卡断开就触发 `offline`（实测停用有线和 Wi-Fi 后既不报错也不触发事件）。ntfy.sh 每 45 秒发一个 `keepalive` 帧（实测；具名事件，要用 `addEventListener("keepalive")` 才收得到，`onmessage` 收不到），超过 `HEARTBEAT_TIMEOUT_MS`（90 秒，即两个心跳周期）一帧都没收到，就认定连接已死，主动重连
+- **心跳超时**：连接建立后网络被切断（拔网线、路由器断电），TCP 往往要好几分钟才判定超时，这期间 `EventSource` 不报错，状态一直是绿的，但实际已经收不到消息；Firefox 默认也不会因为网卡断开就触发 `offline`（实测停用有线和 Wi-Fi 后既不报错也不触发事件）。ntfy 默认每 45 秒发一个 `keepalive` 帧（ntfy.sh 实测；私服的 `keepalive-interval` 默认也是 45 秒，改大到 90 秒以上会被误判断线；具名事件，要用 `addEventListener("keepalive")` 才收得到，`onmessage` 收不到），超过 `HEARTBEAT_TIMEOUT_MS`（90 秒，即两个心跳周期）一帧都没收到，就认定连接已死，主动重连
 - **补收断线期间的消息**：插件自己重连时会新建 `EventSource`，不像它的自动重连那样带 `Last-Event-ID`，断线期间的消息会丢。所以记下最后一次收到帧的服务器时间（帧里的 `time` 字段，用服务器时间避免本机时钟偏差），重连 URL 带上 `?since=<time - 1>`。实测 `since=<时间戳>` 是严格大于，同一秒的消息会漏，所以退 1 秒，多补出来的重复消息由去重逻辑挡掉。只在本次运行内、订阅列表没变时才补收：浏览器重启后不补（避免一次弹出大量旧通知），换了订阅也不补
 
-`connect()` 中间有 `await`，watchdog、`online`、订阅变更可能同时触发它。每次调用领一个递增序号（`connectGeneration`），`await` 回来后发现序号已经不是最新，就放弃这次调用，避免并发开出两条 SSE 连接导致重复收消息。
+以上都是**每个服务器各自一套**（`ServerConnection` 类），一台服务器断线不影响其它服务器的连接。每次 `connect()` 领一个递增序号（`generation`），旧 `EventSource` 的回调、旧心跳计时器发现序号不是最新就直接忽略，避免并发开出两条 SSE 连接导致重复收消息。`syncConnections()` 读存储是异步的，同样用序号（`syncGeneration`）丢弃过期的调用。
 
-**多频道合并成一条连接**
+**按服务器合并连接**
 
-`background.js` 的 `connect()` 函数把所有订阅的频道用逗号拼接成一个 URL：`https://ntfy.sh/topic1,topic2/sse`。不管订阅多少个频道，始终只维护一条 SSE 连接。`storage.onChanged` 监听 `topics` 字段变化，一旦订阅列表变化就关闭旧连接、重新拼接 URL、开新连接。
+同一服务器的频道用逗号拼接成一个 URL：`https://ntfy.sh/topic1,topic2/sse`，每个服务器只维护一条 SSE 连接（`connections`：服务器地址 → `ServerConnection`）。`storage.onChanged` 监听到 `topics` 或 `serverAuth` 变化就调 `syncConnections()`：订阅里不再出现的服务器断开，新服务器连上，频道或凭据变了的服务器重连，没变的不动（不打断它正在进行的连接，补收位置也保留）。
+
+弹窗标题栏的状态灯（`status`）是所有连接的汇总：有一条 error 就红，有一条在连就黄，全部连上才绿。每台服务器各自的状态另存在 `serverStatus`：状态灯的悬停提示逐台列出（ntfy.sh 排第一，标"公共服务器"；私服按订阅先后，和"服务器登录"列表顺序一致）。这个提示是自绘的（`position: fixed` 的浮层，鼠标移入 0.3 秒后显示，状态变化时实时刷新），不用原生 `title`：实测订阅第一个频道后立刻指向状态灯，状态和弹窗高度都在变，Firefox 的原生提示等很久都不出来，设置页"服务器登录"区每台私服前的小圆点也用它。订阅列表里的频道不单独显示状态：同一服务器的频道共用一条连接，状态必然相同。
+
+界面上：私服频道的标签用主题绿（ntfy.sh 的是蓝色），设置页订阅列表里服务器名以小字显示在频道名下方。"服务器登录"区只在订阅了私服时出现，平时收起（标题样式和其它分区一致，右侧箭头表示可展开，不做成链接样式，免得被当成跳转），点开才显示；登录方式里保留"不登录"，给 `auth-default-access` 开放匿名读的私服用；刚订阅一个还没设置登录的私服时自动展开。
+
+**自建服务器**
+
+- **订阅标识**：`topics` 和消息记录的 `topic` 字段里，ntfy.sh 的频道只存频道名（和旧版本数据、旧备份兼容），其它服务器存完整地址 `https://host[:端口][/路径前缀]/频道名`。`shared.js` 的 `parseSubscription()` 按最后一个 `/` 拆成服务器和频道名，`makeSubscription()` 反过来拼，`normalizeServer()` 统一服务器写法（只认 http/https，去掉末尾斜杠，`http://ntfy.sh` 归到默认服务器）。订阅输入框直接粘贴频道链接即可，没写协议按 https。链接末尾的接口路径（`/json`、`/sse` 等，从文档或 curl 命令复制来的常见写法）先去掉；ntfy.sh（含 `www.ntfy.sh`）的链接取第一段作频道名，其它服务器取最后一段、前面的算路径前缀；没写协议且主机名不含点的（如误输入的 `foo/bar`）判为无效链接，局域网主机名要写全 `http://`
+- **登录**：`EventSource` 没法加请求头，用 ntfy 的 `?auth=` 查询参数：值是完整 `Authorization` 头（`Basic base64(用户名:密码)` 或 `Bearer tk_…`）再做一次 base64url 编码、去掉补位 `=`（服务端用 RawURLEncoding 解码，普通 base64 里的 `+` `/` 会解不出来）。设置页每台私服平时只占一行摘要：状态点、域名（过长时末尾渐隐截断，完整地址见悬停提示）、右侧当前登录方式（用户名 / 访问令牌 / 不登录）。摘要本身就是修改入口（铅笔图标 + 悬停底色，不另放修改按钮），点开进入编辑：域名右侧下拉框选登录方式，下面是输入框和"登录/取消"按钮。打字不保存，点登录或回车才写入存储并触发重连——以前失焦即保存时，填完用户名切到密码框就会先拿空密码连一次。刚订阅、还没设置过登录的私服直接进入编辑状态。连接失败时摘要下方提示"请检查登录信息"（拿不到状态码，只能笼统提示）。登录方式明确选：不登录 / 用户名和密码 / 访问令牌，不靠输入内容猜格式。凭据以对象明文存在 `serverAuth`（`{type:"basic",username,password}` 或 `{type:"token",token}`，统一经 `shared.js` 的 `normalizeCredential()` 校验），只有本机能读；URL 里的 `auth` 参数会出现在服务器访问日志里，这是 ntfy 这个机制本身的代价
+- **退订清理**：某台服务器的最后一个频道被退订时，连同它的登录凭据一起删掉，不把明文密码留在存储和以后的备份里
+- **不需要额外的 host 权限**：manifest 只声明了 `https://ntfy.sh/*`。私服的 SSE 请求是普通跨域请求，`EventSource` 不带自定义头，不触发预检；ntfy 默认对所有响应（包括 401/403）返回 `Access-Control-Allow-Origin: *`，所以不用 `permissions.request()` 动态申请权限（那个在弹窗里调用时 Firefox 会先把弹窗关掉，体验很差）。前提是反向代理不要吞掉这个头
+- **认证失败**：401/403 时 `EventSource` 会直接放弃重连，进入 error，由 watchdog 每 10 秒重试；`EventSource` 拿不到状态码，界面上只能显示红点，没法区分"密码错"和"连不上"
 
 **帧格式**
 
@@ -103,14 +115,16 @@ EventSource.onmessage
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `topics` | `string[]` | 已订阅的频道名 |
+| `topics` | `string[]` | 订阅标识：ntfy.sh 的频道只存频道名，其它服务器存完整地址（见"自建服务器"） |
+| `serverAuth` | `object` | 自建服务器登录凭据：服务器地址 → `{type:"basic",username,password}` 或 `{type:"token",token}` |
+| `serverStatus` | `object` | 每台服务器的连接状态：服务器地址 → `idle`/`connecting`/`open`/`error` |
 | `messages` | `object[]` | 消息历史，最新的在前，长度受 `historyLimit` 限制 |
-| `status` | `string` | 连接状态：`idle`/`connecting`/`open`/`error` |
+| `status` | `string` | 所有连接汇总后的状态：`idle`/`connecting`/`open`/`error` |
 | `unreadCount` | `number` | 未读数，弹窗打开时清零 |
 | `systemNotifyEnabled` | `boolean` | 系统通知开关，默认 `true` |
 | `muteThreshold` | `string` | 提示音范围，优先级 ≤ N 的消息不响，默认 `"1"` |
 | `historyLimit` | `number` | 消息历史保留条数，默认 `20`，范围 1~100 |
-| `messageListHeight` | `number` | 消息列表最大高度（px），默认 `240`，范围 160~440；实际高度还会按弹窗 600px 上限自动收缩（`fitListHeight`，设置页的订阅列表同理，220px 封顶、最少 100px） |
+| `messageListHeight` | `number` | 消息列表最大高度（px），默认 `240`，范围 160~440；实际高度还会按弹窗 600px 上限自动收缩（`fitListHeight`）。设置页的订阅列表不单独滚动，超高时设置页整体在弹窗内滚动：早先是列表先自己滚、压到最小再改整页滚，多订阅一个频道滚动方式就跳变，所以统一成一种 |
 
 `messages` 数组里每条消息的结构：
 
@@ -141,9 +155,9 @@ EventSource.onmessage
 
 设置页底部"备份与恢复…"在新标签页打开 `backup.html`。不放在弹窗里做，是因为 Firefox 弹窗一打开文件选择框就会关闭，`<input type="file">` 选好的文件收不到。
 
-- **导出**：把 `topics`、`systemNotifyEnabled`、`muteThreshold`、`historyLimit`、`messageListHeight` 写成 JSON，用 Blob + `<a download>` 下载，文件名 `ntfy-ding-backup-YYYYMMDD-HHMM.json`。不需要 `downloads` 权限。**不含消息记录**：消息本来就是临时的，ntfy.sh 也只缓存 12 小时
+- **导出**：把 `topics`、`systemNotifyEnabled`、`muteThreshold`、`historyLimit`、`messageListHeight`、`serverAuth` 写成 JSON，用 Blob + `<a download>` 下载，文件名 `ntfy-ding-backup-YYYYMMDD-HHMM.json`。不需要 `downloads` 权限。**不含消息记录**：消息本来就是临时的，ntfy.sh 也只缓存 12 小时
 - **格式**：`{ app: "receive-from-ntfy", version: 1, exportedAt, data: {...} }`。字段有不兼容变化时 `BACKUP_VERSION` 加一；恢复时遇到比自己新的版本直接拒绝，避免旧插件误读
-- **恢复**：频道**追加**到当前订阅（已有的保留、不重复），设置被备份里的值覆盖。选追加而不是替换：恢复时不会误删现有订阅，在新设备上恢复时效果和替换一样。备份文件可能被手动改过，每项都单独校验（频道名走 `TOPIC_RE`，数值走 `clamp*`，`muteThreshold` 必须在合法值里），不合法的跳过。`historyLimit` 变小时同步截掉多出的消息，和设置页行为一致。写入 `topics` 会触发后台 `storage.onChanged` 自动重连
+- **恢复**：频道**追加**到当前订阅（已有的保留、不重复），设置被备份里的值覆盖。选追加而不是替换：恢复时不会误删现有订阅，在新设备上恢复时效果和替换一样。备份文件可能被手动改过，每项都单独校验（订阅标识走 `canonicalSubscription()`，数值走 `clamp*`，`muteThreshold` 必须在合法值里），不合法的跳过。`historyLimit` 变小时同步截掉多出的消息，和设置页行为一致。`serverAuth` 按服务器合并：备份里有的覆盖当前的，备份里没有的服务器保留。写入 `topics` 会触发后台 `storage.onChanged` 自动重连
 
 ## 多语言（i18n）
 
@@ -205,7 +219,9 @@ ntfy 的 `Actions` 字段支持 `view`（跳链接）、`http`（发请求）、
 
 ## 已知限制
 
-- **只支持公共 ntfy.sh，不支持自建/私有服务器**：域名写死在代码里，manifest 权限也只声明了 `https://ntfy.sh/*`。这是当初的主动取舍（追求"打开即用"的简单性），但要注意 ntfy 的核心用户群体明显偏自建（GitHub 18k+ star，Reddit 有独立版块 r/ntfy，经常被归类成 Pushbullet 的开源替代品，在 r/selfhosted 这类自建爱好者社区里很常见），不支持自建服务器等于把相当一部分潜在用户排除在外了。要支持的话不是架构级的大改，主要是要用运行时权限申请（`browser.permissions.request()`）动态获取自定义域名访问权限，如果对方服务器开了鉴权还要处理凭证存储
+- **私服依赖服务器返回 CORS 头**：没有申请私服域名的 host 权限，靠 ntfy 默认返回的 `Access-Control-Allow-Origin: *`。反向代理把这个头吞掉的话连不上，界面上只显示红点和"请检查登录信息"，看不出是 CORS 问题。明文 `http://` 的私服（局域网常见）未实测。真碰到再考虑订阅时用 `permissions.request()` 申请该域名权限
+- **心跳超时固定 90 秒**：私服把 `keepalive-interval` 调到 90 秒以上的话，会被误判断线、反复重连。默认 45 秒不受影响
+- **不支持 ntfy.sh 账号登录**：ntfy.sh 上只能订阅公开频道；凭据目前只对自建服务器生效（技术上同一套 `?auth=` 机制也能用于 ntfy.sh，只是界面没做入口）
 - **不支持 Markdown 渲染**：ntfy 的 `Markdown` 字段可以让消息正文按 Markdown 渲染，但这个需要发送方主动设置 `X-Markdown: yes` 才生效，实际使用率不高，而且手写一个安全的 Markdown 解析器（不能用 `innerHTML`）投入产出比不划算，暂不实现
 - **移植到 Chrome 需要架构级重做**：Chrome 已经在强制淘汰 Manifest V2，新插件必须用 MV3，而 MV3 的后台运行在 service worker 里，空闲会被回收，跟我们"常驻监听 SSE"的核心机制直接冲突。移植过去大概率要把"实时推送"改成"用 `chrome.alarms` 定时轮询 `/json` 接口"（Chrome 商店发布的插件，alarm 最短间隔是 1 分钟，这是平台硬限制），体验上从"消息一到就通知"退化成"最多延迟 1 分钟"，而且状态指示器（"是否已连接"）这个概念也得改成"上次检查时间"。此外图标要额外出 PNG（Chrome 不支持 SVG 图标），商店审核规则和隐私披露表单也是完全独立的一套
 

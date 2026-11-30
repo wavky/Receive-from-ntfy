@@ -1,28 +1,67 @@
-// 支持直接输入频道名，也支持粘贴完整/不完整的 ntfy.sh 链接
-function extractTopic(raw) {
+// 支持直接输入频道名（ntfy.sh 上的频道），也支持粘贴频道链接：
+// ntfy.sh/xxx、https://ntfy.sh/xxx，或自建服务器的 https://ntfy.example.com/xxx（可带路径前缀，没写协议按 https）。
+// 链接末尾带的接口路径（/json、/sse 等，从 ntfy 文档或 curl 命令里复制来的常见写法）先去掉
+const TOPIC_ENDPOINTS = ["json", "sse", "raw", "ws", "auth", "publish", "send", "trigger"];
+
+function extractSubscription(raw) {
   const trimmed = raw.trim();
   if (!trimmed) {
     return { error: browser.i18n.getMessage("errEmptyInput") };
   }
 
-  const marker = "ntfy.sh/";
-  const idx = trimmed.toLowerCase().indexOf(marker);
-
-  let candidate;
-  if (idx !== -1) {
-    candidate = trimmed.slice(idx + marker.length);
-  } else if (/^https?:\/\//i.test(trimmed)) {
-    return { error: browser.i18n.getMessage("errNotNtfyLink") };
-  } else {
-    candidate = trimmed;
+  if (!trimmed.includes("/")) {
+    if (!TOPIC_RE.test(trimmed)) {
+      return { error: browser.i18n.getMessage("errInvalidTopic") };
+    }
+    return { key: trimmed };
   }
 
-  candidate = candidate.split(/[/?#]/)[0].trim();
-
-  if (!TOPIC_RE.test(candidate)) {
+  const hasScheme = /^https?:\/\//i.test(trimmed);
+  let url;
+  try {
+    url = new URL(hasScheme ? trimmed : `https://${trimmed}`);
+  } catch (e) {
+    return { error: browser.i18n.getMessage("errInvalidLink") };
+  }
+  // 没写协议、主机名里也没有点（比如误输入的 foo/bar），不当成服务器地址。
+  // 局域网主机名（http://nas/topic）要求写全协议
+  if (!hasScheme && !url.hostname.includes(".")) {
+    return { error: browser.i18n.getMessage("errInvalidLink") };
+  }
+  const segments = url.pathname.split("/").filter(Boolean);
+  if (segments.length > 1 && TOPIC_ENDPOINTS.includes(segments[segments.length - 1].toLowerCase())) {
+    segments.pop();
+  }
+  // ntfy.sh 没有路径前缀，频道名就是第一段（兼容旧版本的解析方式）
+  const host = url.hostname.toLowerCase();
+  if (host === "ntfy.sh" || host === "www.ntfy.sh") {
+    const topic = segments[0];
+    if (!topic) return { error: browser.i18n.getMessage("errInvalidLink") };
+    if (!TOPIC_RE.test(topic)) return { error: browser.i18n.getMessage("errInvalidTopic") };
+    return { key: topic };
+  }
+  const topic = segments.pop();
+  if (!topic) {
+    return { error: browser.i18n.getMessage("errInvalidLink") };
+  }
+  if (!TOPIC_RE.test(topic)) {
     return { error: browser.i18n.getMessage("errInvalidTopic") };
   }
-  return { topic: candidate };
+  const server = normalizeServer(`${url.protocol}//${url.host}/${segments.join("/")}`);
+  if (!server) {
+    return { error: browser.i18n.getMessage("errInvalidLink") };
+  }
+  return { key: makeSubscription(server, topic) };
+}
+
+// 界面上的频道名：ntfy.sh 的只显示频道名；其它服务器的悬停提示里带上服务器，方便区分同名频道
+function topicName(key) {
+  return parseSubscription(key).topic;
+}
+
+function topicFullName(key) {
+  const { server, topic } = parseSubscription(key);
+  return server === DEFAULT_SERVER ? topic : `${serverLabel(server)}/${topic}`;
 }
 
 applyI18n();
@@ -133,6 +172,7 @@ function setView(view) {
   mainView.classList.toggle("hidden", showSettings);
   settingsView.classList.toggle("hidden", !showSettings);
   updateChipTruncation();
+  updateServerNameTruncation();
   fitListHeight();
   updateSoundLevelLabel();
   viewToggleBtn.replaceChildren(svgToElement(showSettings ? MESSAGE_LIST_ICON : SETTINGS_ICON));
@@ -162,24 +202,280 @@ function render(topics) {
 
     const name = document.createElement("a");
     name.className = "topic-link";
-    name.href = `https://ntfy.sh/${encodeURIComponent(topic)}`;
+    name.href = topicPageUrl(topic);
     name.target = "_blank";
     name.rel = "noopener noreferrer";
-    name.textContent = topic;
+    name.textContent = topicName(topic);
+    name.title = topicFullName(topic);
+
+    // 非 ntfy.sh 的频道在名字下方用小字标出服务器
+    const label = document.createElement("span");
+    label.className = "topic-label";
+    label.appendChild(name);
+    const { server } = parseSubscription(topic);
+    if (server !== DEFAULT_SERVER) {
+      const host = document.createElement("span");
+      host.className = "topic-server";
+      host.textContent = serverLabel(server);
+      label.appendChild(host);
+    }
 
     const removeBtn = document.createElement("button");
     removeBtn.textContent = browser.i18n.getMessage("unsubscribeButton");
     removeBtn.addEventListener("click", async () => {
       const current = await getTopics();
-      await setTopics(current.filter((t) => t !== topic));
+      const remaining = current.filter((t) => t !== topic);
+      // 这台服务器的最后一个频道也退订了，就把它的登录凭据一起删掉，不留明文密码在存储和以后的备份里
+      const { server: removedServer } = parseSubscription(topic);
+      const update = { topics: remaining };
+      if (!remaining.some((t) => parseSubscription(t).server === removedServer)) {
+        const { serverAuth = {} } = await browser.storage.local.get({ serverAuth: {} });
+        if (removedServer in serverAuth) {
+          delete serverAuth[removedServer];
+          update.serverAuth = serverAuth;
+        }
+      }
+      await browser.storage.local.set(update);
     });
 
-    li.appendChild(name);
+    li.appendChild(label);
     li.appendChild(removeBtn);
     listEl.appendChild(li);
   }
 
   renderTopicChips(topics);
+  renderServers(topics);
+  renderStatusTooltip();
+}
+
+// 自建服务器的登录：每个用到的非 ntfy.sh 服务器一项，小圆点是这台服务器的连接状态。
+// 登录方式用下拉框明确选（不登录 / 用户名和密码 / 访问令牌），不靠输入内容猜。
+// 凭据存在 serverAuth（服务器地址 -> 凭据对象，见 shared.js 的 normalizeCredential），后台监听到变化会重连这台服务器。
+// 平时收起，点"服务器登录"展开；刚订阅一个还没设置登录的私服时自动展开，免得找不到入口
+const serverSection = document.getElementById("server-section");
+const serverAuthToggle = document.getElementById("server-auth-toggle");
+const serverAuthPanel = document.getElementById("server-auth-panel");
+const serverListEl = document.getElementById("server-list");
+let currentServerStatus = {};
+let serverAuthExpanded = false;
+
+function setServerAuthExpanded(expanded) {
+  serverAuthExpanded = expanded;
+  serverAuthPanel.classList.toggle("hidden", !expanded);
+  serverAuthToggle.setAttribute("aria-expanded", String(expanded));
+  updateServerNameTruncation();
+  scheduleFitListHeight();
+}
+
+serverAuthToggle.addEventListener("click", () => setServerAuthExpanded(!serverAuthExpanded));
+
+const AUTH_TYPES = [
+  { value: "none", key: "authTypeNone" },
+  { value: "basic", key: "authTypeBasic" },
+  { value: "token", key: "authTypeToken" }
+];
+
+function makeAuthInput(type, placeholderKey, value) {
+  const el = document.createElement("input");
+  el.type = type;
+  el.className = "server-credential";
+  el.autocomplete = "off";
+  el.placeholder = browser.i18n.getMessage(placeholderKey);
+  el.value = value || "";
+  return el;
+}
+
+async function saveCredential(server, credential) {
+  const { serverAuth: latest = {} } = await browser.storage.local.get({ serverAuth: {} });
+  const normalized = normalizeCredential(credential);
+  if (normalized) latest[server] = normalized;
+  else delete latest[server];
+  await browser.storage.local.set({ serverAuth: latest });
+}
+
+const EDIT_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M12 20h9"></path>
+  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+</svg>`;
+
+// 刚订阅、还没设置过登录的私服：直接进入编辑状态，方便第一次填写。只存在弹窗内存里
+const pendingEditServers = new Set();
+
+function credentialSummary(credential) {
+  if (!credential) return browser.i18n.getMessage("authTypeNone");
+  if (credential.type === "basic") return credential.username;
+  return browser.i18n.getMessage("authTypeToken");
+}
+
+// 每台服务器一项，两种状态：
+// - 摘要：一行，右侧显示当前登录方式（用户名 / 访问令牌 / 不登录），点它进入编辑
+// - 编辑：下拉框选登录方式 + 输入框 + 登录/取消按钮。打字时不保存，点登录或回车才保存并让后台重连，
+//   避免填完用户名切到密码框时就先拿空密码连一次
+function renderServerItem(server, credential, editing) {
+  const li = document.createElement("li");
+  li.dataset.server = server;
+
+  const head = document.createElement("div");
+  head.className = "server-head";
+  const dot = document.createElement("span");
+  dot.className = `status status-${currentServerStatus[server] || "idle"}`;
+  dot.dataset.server = server;
+  const name = document.createElement("span");
+  name.className = "server-name";
+  name.textContent = serverLabel(server);
+  name.title = server;
+  head.append(dot, name);
+  li.appendChild(head);
+
+  const rerender = (cred, edit) => {
+    li.replaceWith(renderServerItem(server, cred, edit));
+    updateServerNameTruncation();
+    scheduleFitListHeight();
+  };
+
+  if (!editing) {
+    const summary = document.createElement("button");
+    summary.type = "button";
+    summary.className = "server-auth-summary";
+    summary.title = browser.i18n.getMessage("editSignInTitle");
+    const text = document.createElement("span");
+    text.className = "server-auth-summary-text";
+    text.textContent = credentialSummary(credential);
+    summary.append(text, svgToElement(EDIT_ICON));
+    summary.addEventListener("click", () => rerender(credential, true));
+    head.appendChild(summary);
+
+    // 连接失败时提示检查登录信息。EventSource 拿不到状态码，分不清是密码错还是网络问题，只能笼统提示
+    const hint = document.createElement("p");
+    hint.className = "server-error-hint";
+    hint.dataset.server = server;
+    hint.textContent = browser.i18n.getMessage("serverErrorHint");
+    hint.hidden = currentServerStatus[server] !== "error";
+    li.appendChild(hint);
+    return li;
+  }
+
+  const select = document.createElement("select");
+  select.className = "server-auth-type";
+  for (const t of AUTH_TYPES) {
+    const option = document.createElement("option");
+    option.value = t.value;
+    option.textContent = browser.i18n.getMessage(t.key);
+    select.appendChild(option);
+  }
+  select.value = credential ? credential.type : "none";
+  head.appendChild(select);
+
+  // 用 form 包起来，输入框里回车等于点登录
+  const form = document.createElement("form");
+  form.className = "server-auth-fields";
+  const inputs = document.createElement("div");
+  inputs.className = "server-auth-inputs";
+  const actions = document.createElement("div");
+  actions.className = "server-auth-actions";
+  const submitBtn = document.createElement("button");
+  submitBtn.type = "submit";
+  submitBtn.className = "primary-btn";
+  const cancelBtn = document.createElement("button");
+  cancelBtn.type = "button";
+  cancelBtn.textContent = browser.i18n.getMessage("cancelButton");
+  actions.append(submitBtn, cancelBtn);
+  form.append(inputs, actions);
+  li.appendChild(form);
+
+  let readCredential = () => null;
+
+  function renderInputs() {
+    inputs.replaceChildren();
+    const type = select.value;
+    submitBtn.textContent = browser.i18n.getMessage(type === "none" ? "confirmButton" : "signInButton");
+    if (type === "basic") {
+      const user = makeAuthInput("text", "authUsernamePlaceholder",
+        credential && credential.type === "basic" ? credential.username : "");
+      const pass = makeAuthInput("password", "authPasswordPlaceholder",
+        credential && credential.type === "basic" ? credential.password : "");
+      inputs.append(user, pass);
+      readCredential = () => {
+        if (!user.value.trim()) {
+          user.focus();
+          return undefined;
+        }
+        return { type: "basic", username: user.value.trim(), password: pass.value };
+      };
+    } else if (type === "token") {
+      const token = makeAuthInput("password", "authTokenPlaceholder",
+        credential && credential.type === "token" ? credential.token : "");
+      inputs.append(token);
+      readCredential = () => {
+        if (!token.value.trim()) {
+          token.focus();
+          return undefined;
+        }
+        return { type: "token", token: token.value.trim() };
+      };
+    } else {
+      readCredential = () => null;
+    }
+    scheduleFitListHeight();
+  }
+
+  select.addEventListener("change", renderInputs);
+  renderInputs();
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const next = readCredential();
+    if (next === undefined) return; // 必填项没填，焦点已经移过去
+    pendingEditServers.delete(server);
+    await saveCredential(server, next);
+    rerender(normalizeCredential(next), false);
+  });
+
+  cancelBtn.addEventListener("click", () => {
+    pendingEditServers.delete(server);
+    rerender(credential, false);
+  });
+
+  return li;
+}
+
+async function renderServers(topics) {
+  const servers = [...new Set(topics.map((t) => parseSubscription(t).server))]
+    .filter((s) => s !== DEFAULT_SERVER);
+  serverSection.classList.toggle("hidden", servers.length === 0);
+  const { serverAuth = {} } = await browser.storage.local.get({ serverAuth: {} });
+
+  // 已经在列表里的服务器沿用原来的节点：订阅列表一变就整体重建的话，
+  // 用户正在编辑的登录表单（已输入未保存的内容）会被清掉
+  const existing = new Map([...serverListEl.children].map((li) => [li.dataset.server, li]));
+  const items = servers.map((server) =>
+    existing.get(server) ||
+    renderServerItem(server, normalizeCredential(serverAuth[server]), pendingEditServers.has(server))
+  );
+  serverListEl.replaceChildren(...items);
+  updateServerNameTruncation();
+  scheduleFitListHeight();
+}
+
+// 域名太长被截断时末尾渐隐（和频道标签同一套做法），完整地址见悬停提示。
+// 收起时量不出宽度，展开时再调一次
+function updateServerNameTruncation() {
+  if (!serverAuthExpanded || settingsView.classList.contains("hidden")) return;
+  for (const name of serverListEl.querySelectorAll(".server-name")) {
+    name.classList.toggle("truncated", name.scrollWidth > name.clientWidth);
+  }
+}
+
+function renderServerStatus(serverStatus) {
+  currentServerStatus = serverStatus || {};
+  renderStatusTooltip();
+  for (const dot of serverListEl.querySelectorAll(".status[data-server]")) {
+    dot.className = `status status-${currentServerStatus[dot.dataset.server] || "idle"}`;
+  }
+  for (const hint of serverListEl.querySelectorAll(".server-error-hint")) {
+    hint.hidden = currentServerStatus[hint.dataset.server] !== "error";
+  }
+  scheduleFitListHeight();
 }
 
 // 频道超过这个数量时，标签改成定宽缩略显示，避免订阅多了把消息列表挤到下面去
@@ -214,22 +510,24 @@ function renderTopicChips(topics) {
     chip.type = "button";
     chip.className = "topic-chip";
     chip.classList.toggle("active", topic === activeTopicFilter);
-    chip.title = topic;
+    // 自建服务器的频道换成主题绿，和 ntfy.sh 的蓝色区分开
+    chip.classList.toggle("private", parseSubscription(topic).server !== DEFAULT_SERVER);
+    chip.title = topicFullName(topic);
 
     // 文字单独包一层：渐变遮罩只加在文字上，不影响标签本身的圆角背景
     const text = document.createElement("span");
     text.className = "topic-chip-text";
-    text.textContent = topic;
+    text.textContent = topicName(topic);
     chip.appendChild(text);
 
     // 左键：切换"只看这个频道"
     chip.addEventListener("click", () => {
       setTopicFilter(activeTopicFilter === topic ? null : topic);
     });
-    // 右键：打开频道的 ntfy.sh 网页
+    // 右键：打开频道的 ntfy 网页
     chip.addEventListener("contextmenu", (e) => {
       e.preventDefault();
-      browser.tabs.create({ url: `https://ntfy.sh/${encodeURIComponent(topic)}` });
+      browser.tabs.create({ url: topicPageUrl(topic) });
       window.close();
     });
 
@@ -252,6 +550,81 @@ function updateChipTruncation() {
 function renderStatus(status) {
   statusEl.className = `status status-${status || "idle"}`;
 }
+
+// 状态灯的悬停提示：逐台列出服务器和它的连接状态。
+// ntfy.sh 固定排第一，私服按订阅先后（和设置页"服务器登录"列表同一顺序）
+const STATUS_LABEL_KEYS = {
+  idle: "statusIdle",
+  connecting: "statusConnecting",
+  open: "statusOpen",
+  error: "statusError"
+};
+
+function renderStatusTooltip() {
+  const ordered = [...new Set(currentTopics.map((t) => parseSubscription(t).server))];
+  const known = Object.keys(currentServerStatus);
+  // 刚订阅、后台还没发布状态的服务器也列出来（按未连接显示）；刚退订、后台还没断开的排在最后
+  const servers = [...ordered, ...known.filter((s) => !ordered.includes(s))]
+    .sort((a, b) => (a === DEFAULT_SERVER ? -1 : b === DEFAULT_SERVER ? 1 : 0));
+  const heading = document.createElement("div");
+  heading.className = "status-tooltip-title";
+  heading.textContent = browser.i18n.getMessage("statusTitle");
+  const rows = [heading];
+  if (servers.length === 0) {
+    const row = document.createElement("div");
+    row.textContent = browser.i18n.getMessage("statusIdle");
+    rows.push(row);
+  }
+  for (const server of servers) {
+    const status = currentServerStatus[server] || "idle";
+    const row = document.createElement("div");
+    row.className = "status-tooltip-row";
+    const dot = document.createElement("span");
+    dot.className = `status status-${status}`;
+    // 域名和状态分两栏：域名太长时只截断域名，状态文字始终完整显示在右侧
+    const name = document.createElement("span");
+    name.className = "status-tooltip-name";
+    name.textContent = server === DEFAULT_SERVER
+      ? browser.i18n.getMessage("publicServerLabel")
+      : serverLabel(server);
+    const state = document.createElement("span");
+    state.className = "status-tooltip-state";
+    state.textContent = browser.i18n.getMessage(STATUS_LABEL_KEYS[status] || "statusIdle");
+    row.append(dot, name, state);
+    rows.push(row);
+  }
+  statusTooltipEl.replaceChildren(...rows);
+  if (!statusTooltipEl.hidden) positionStatusTooltip();
+}
+
+// 自己画的悬停提示，不用原生 title：订阅后状态在 未连接/连接中/已连接 间变化、弹窗高度也在变，
+// Firefox 的原生提示在鼠标停着不动时会不出来（实测订阅第一个频道后立刻指向状态灯，等很久都不显示）。
+// 用 position: fixed，不撑大页面，不会引起弹窗尺寸变化
+const statusTooltipEl = document.getElementById("status-tooltip");
+const STATUS_TOOLTIP_DELAY_MS = 300;
+let statusTooltipTimer = null;
+
+function positionStatusTooltip() {
+  const dot = statusEl.getBoundingClientRect();
+  const margin = 8;
+  const width = statusTooltipEl.offsetWidth;
+  const left = Math.max(margin, Math.min(dot.right + margin - width, window.innerWidth - margin - width));
+  statusTooltipEl.style.left = `${left}px`;
+  statusTooltipEl.style.top = `${dot.bottom + 10}px`;
+}
+
+statusEl.addEventListener("mouseenter", () => {
+  clearTimeout(statusTooltipTimer);
+  statusTooltipTimer = setTimeout(() => {
+    statusTooltipEl.hidden = false;
+    positionStatusTooltip();
+  }, STATUS_TOOLTIP_DELAY_MS);
+});
+
+statusEl.addEventListener("mouseleave", () => {
+  clearTimeout(statusTooltipTimer);
+  statusTooltipEl.hidden = true;
+});
 
 function formatTime(ts) {
   const d = new Date(ts);
@@ -381,10 +754,11 @@ function renderMessages(allMessages) {
     top.className = "msg-top";
     const topicSpan = document.createElement("a");
     topicSpan.className = "topic-link";
-    topicSpan.href = `https://ntfy.sh/${encodeURIComponent(msg.topic)}`;
+    topicSpan.href = topicPageUrl(msg.topic);
     topicSpan.target = "_blank";
     topicSpan.rel = "noopener noreferrer";
-    topicSpan.textContent = msg.topic;
+    topicSpan.textContent = topicName(msg.topic);
+    topicSpan.title = topicFullName(msg.topic);
     topicSpan.addEventListener("click", (e) => e.stopPropagation());
 
     const left = document.createElement("span");
@@ -493,7 +867,7 @@ function renderMessages(allMessages) {
 
     // 优先用消息自带的 click 跳转；没有的话如果带附件，点击整行去 ntfy 频道页看附件
     const fallbackUrl = msg.hasAttachment
-      ? `https://ntfy.sh/${encodeURIComponent(msg.topic)}`
+      ? topicPageUrl(msg.topic)
       : null;
     const clickUrl = msg.click || fallbackUrl;
     if (clickUrl) {
@@ -511,17 +885,26 @@ form.addEventListener("submit", async (e) => {
   e.preventDefault();
   errorEl.textContent = "";
 
-  const result = extractTopic(input.value);
+  const result = extractSubscription(input.value);
   if (result.error) {
     errorEl.textContent = result.error;
     return;
   }
-  const topic = result.topic;
+  const topic = result.key;
 
   const topics = await getTopics();
   if (topics.includes(topic)) {
     errorEl.textContent = browser.i18n.getMessage("errAlreadySubscribed");
     return;
+  }
+
+  const { server } = parseSubscription(topic);
+  if (server !== DEFAULT_SERVER) {
+    const { serverAuth = {} } = await browser.storage.local.get({ serverAuth: {} });
+    if (!normalizeCredential(serverAuth[server])) {
+      pendingEditServers.add(server);
+      setServerAuthExpanded(true);
+    }
   }
 
   await setTopics([...topics, topic]);
@@ -626,15 +1009,24 @@ function applyListHeight(height) {
 const POPUP_MAX_HEIGHT = 600;
 let fitScheduled = false;
 
-// 设置页的订阅列表同理：设置项越来越多，订阅多了列表撑到 220px 上限时整页会超过 600px（实测约 7 个频道起），
-// 所以也按剩余空间收缩，最少保留约三行
-const TOPIC_LIST_MAX_HEIGHT = 220;
-const TOPIC_LIST_MIN_HEIGHT = 100;
+// 设置页不同：订阅列表不单独滚动，超高时设置页整体在弹窗内滚动。
+// 以前是订阅列表先自己滚动、压到最小再改成整页滚动，多订阅一个频道滚动方式就跳变，体验不一致
 
+// 重算时会先去掉高度限制量自然高度，那一瞬间滚动区域不再溢出，浏览器会把 scrollTop 清零。
+// 状态灯变化（比如私服连不上，每 10 秒重试一次，在连接中/连接失败之间来回切）、收到新消息都会触发重算，
+// 不保存滚动位置的话，用户正在往下翻的设置页、消息列表会被反复拉回顶部（实测踩过）
 function fitListHeight() {
+  const settingsScroll = settingsView.scrollTop;
+  const messageScroll = messageListEl.scrollTop;
+  fitListHeightInner();
+  settingsView.scrollTop = settingsScroll;
+  messageListEl.scrollTop = messageScroll;
+}
+
+function fitListHeightInner() {
   const root = document.documentElement;
   root.style.setProperty("--message-list-max-height", `${userListHeight}px`);
-  root.style.setProperty("--topic-list-max-height", `${TOPIC_LIST_MAX_HEIGHT}px`);
+  root.style.removeProperty("--settings-max-height");
   const overflow = root.scrollHeight - POPUP_MAX_HEIGHT;
   if (overflow <= 0) return;
   // 从列表的实际高度里扣，而不是从上限里扣：列表内容还没撑满上限时（比如订阅 6 个，
@@ -643,8 +1035,8 @@ function fitListHeight() {
     const fitted = Math.max(MIN_LIST_HEIGHT, messageListEl.offsetHeight - overflow);
     root.style.setProperty("--message-list-max-height", `${fitted}px`);
   } else {
-    const fitted = Math.max(TOPIC_LIST_MIN_HEIGHT, listEl.offsetHeight - overflow);
-    root.style.setProperty("--topic-list-max-height", `${fitted}px`);
+    // 设置页整体在弹窗内滚动，弹窗不超过 600px，不出现整页的竖向 + 横向滚动条
+    root.style.setProperty("--settings-max-height", `${settingsView.offsetHeight - overflow}px`);
   }
 }
 
@@ -674,6 +1066,7 @@ browser.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
   if (changes.topics) render(changes.topics.newValue || []);
   if (changes.status) renderStatus(changes.status.newValue);
+  if (changes.serverStatus) renderServerStatus(changes.serverStatus.newValue);
   if (changes.messages) renderMessages(changes.messages.newValue || []);
 });
 
@@ -681,6 +1074,7 @@ browser.storage.onChanged.addListener((changes, area) => {
   const {
     topics,
     status,
+    serverStatus,
     messages,
     systemNotifyEnabled,
     muteThreshold,
@@ -689,12 +1083,15 @@ browser.storage.onChanged.addListener((changes, area) => {
   } = await browser.storage.local.get({
     topics: [],
     status: "idle",
+    serverStatus: {},
     messages: [],
     systemNotifyEnabled: true,
     muteThreshold: DEFAULT_MUTE_THRESHOLD,
     historyLimit: DEFAULT_HISTORY_LIMIT,
     messageListHeight: DEFAULT_LIST_HEIGHT
   });
+  currentServerStatus = serverStatus;
+  renderStatusTooltip();
   applyListHeight(messageListHeight);
   listHeightInput.value = messageListHeight;
   render(topics);

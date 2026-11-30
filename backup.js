@@ -14,7 +14,10 @@ const SETTINGS_DEFAULTS = {
   systemNotifyEnabled: true,
   muteThreshold: DEFAULT_MUTE_THRESHOLD,
   historyLimit: DEFAULT_HISTORY_LIMIT,
-  messageListHeight: DEFAULT_LIST_HEIGHT
+  messageListHeight: DEFAULT_LIST_HEIGHT,
+  // 自建服务器的登录凭据（服务器地址 -> 凭据对象，格式见 shared.js 的 normalizeCredential）。也备份进去，
+  // 否则恢复后私服频道全都连不上；导出说明里提醒了用户文件里有凭据
+  serverAuth: {}
 };
 
 const exportBtn = document.getElementById("export-btn");
@@ -93,8 +96,9 @@ async function buildRestoreUpdate(data) {
   const merged = [...current];
   let addedCount = 0;
   if (Array.isArray(data.topics)) {
-    for (const topic of data.topics) {
-      if (typeof topic === "string" && TOPIC_RE.test(topic) && !merged.includes(topic)) {
+    for (const raw of data.topics) {
+      const topic = canonicalSubscription(raw);
+      if (topic && !merged.includes(topic)) {
         merged.push(topic);
         addedCount++;
       }
@@ -117,6 +121,23 @@ async function buildRestoreUpdate(data) {
   }
   if (data.messageListHeight !== undefined) {
     update.messageListHeight = clampListHeight(data.messageListHeight);
+  }
+
+  // 凭据：按服务器合并，备份里有的覆盖当前的，备份里没有的服务器保留当前的
+  if (data.serverAuth && typeof data.serverAuth === "object" && !Array.isArray(data.serverAuth)) {
+    const { serverAuth: currentAuth = {} } = await browser.storage.local.get({ serverAuth: {} });
+    const mergedAuth = { ...currentAuth };
+    let changed = false;
+    for (const [rawServer, rawCredential] of Object.entries(data.serverAuth)) {
+      const server = normalizeServer(rawServer);
+      const credential = normalizeCredential(rawCredential);
+      if (!server || server === DEFAULT_SERVER || !credential) continue;
+      if (JSON.stringify(mergedAuth[server]) !== JSON.stringify(credential)) {
+        mergedAuth[server] = credential;
+        changed = true;
+      }
+    }
+    if (changed) update.serverAuth = mergedAuth;
   }
 
   return { update, addedCount };

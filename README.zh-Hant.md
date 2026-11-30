@@ -4,7 +4,7 @@
 
 [English](README.md) | [简体中文](README.zh-Hans.md) | **繁體中文**
 
-一個用於訂閱 [ntfy.sh](https://ntfy.sh) 公開頻道的 Firefox 擴充功能。
+一個用於訂閱 [ntfy](https://ntfy.sh) 頻道的 Firefox 擴充功能，支援 ntfy.sh 和自架伺服器。
 
 <p align="center">
   <img src="screenshots/popup-zh-Hant-main.png" width="320" alt="主畫面截圖" />
@@ -16,6 +16,7 @@
 **支援**
 
 - 訂閱 ntfy.sh 公開頻道
+- 自架 ntfy 伺服器（貼上頻道連結，例如 `https://ntfy.example.com/alerts`；可用使用者名稱和密碼或存取權杖登入）
 - 桌面通知
 - 訊息正文連結
 - 優先級
@@ -27,8 +28,7 @@
 
 **不支援**
 
-- 帳號登入
-- 自建 / 私有 ntfy 伺服器
+- ntfy.sh 帳號登入
 - 傳送訊息
 - Markdown 渲染
 
@@ -37,6 +37,10 @@
 在 [Firefox Add-ons](https://addons.mozilla.org/zh-TW/firefox/addon/receive-from-ntfy/) 安裝。
 
 切換 Firefox 介面語言後外掛沒跟著變：重新啟動 Firefox。
+
+## 自架伺服器登入
+
+登入資訊（密碼或存取權杖）以**明文**保存在本機的擴充功能儲存空間裡，匯出的備份檔案也會包含。每次連線都要用到原始憑證，而 Firefox 不提供擴充功能系統鑰匙圈這類加密儲存，本機加密起不到實際保護作用。介意的話，建議用存取權杖（最好屬於唯讀帳號）代替密碼，權杖可以隨時撤銷。
 
 ## License
 

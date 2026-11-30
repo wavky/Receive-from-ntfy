@@ -8,6 +8,24 @@
   "actionSent": {
     "message": "已发送"
   },
+  "authPasswordPlaceholder": {
+    "message": "密码"
+  },
+  "authTokenPlaceholder": {
+    "message": "访问令牌（tk_…）"
+  },
+  "authTypeBasic": {
+    "message": "用户名和密码"
+  },
+  "authTypeNone": {
+    "message": "不登录"
+  },
+  "authTypeToken": {
+    "message": "访问令牌"
+  },
+  "authUsernamePlaceholder": {
+    "message": "用户名"
+  },
   "backTitle": {
     "message": "返回"
   },
@@ -17,38 +35,47 @@
   "backupOpenButton": {
     "message": "备份与恢复…"
   },
+  "cancelButton": {
+    "message": "取消"
+  },
   "clearAllButton": {
     "message": "清除全部"
   },
   "clearChannelButton": {
     "message": "清除此频道"
   },
+  "confirmButton": {
+    "message": "确定"
+  },
   "deleteButtonTitle": {
     "message": "删除"
+  },
+  "editSignInTitle": {
+    "message": "修改登录方式"
   },
   "errAlreadySubscribed": {
     "message": "已经订阅过这个频道了"
   },
   "errEmptyInput": {
-    "message": "请输入频道名或 ntfy.sh 链接"
+    "message": "请输入频道名或频道链接"
   },
   "errInvalidTopic": {
     "message": "无法解析出有效的频道名（只能包含字母、数字、下划线、短横线）"
   },
-  "errNotNtfyLink": {
-    "message": "只支持 ntfy.sh 的链接"
+  "errInvalidLink": {
+    "message": "无法识别的链接"
   },
   "exportButton": {
     "message": "导出备份文件"
   },
   "exportDesc": {
-    "message": "把已订阅的频道和设置保存为一个文件，不含消息记录。"
+    "message": "把已订阅的频道和设置保存为一个文件，不含消息记录。自建服务器的登录凭据也会存入文件，请妥善保管。"
   },
   "exportHeading": {
     "message": "导出"
   },
   "extDescription": {
-    "message": "订阅 ntfy.sh 公共频道，收到消息时弹出桌面通知"
+    "message": "订阅 ntfy.sh 或自建 ntfy 服务器的频道，收到消息时弹出桌面通知"
   },
   "extName": {
     "message": "ntfy 叮"
@@ -124,6 +151,9 @@
       }
     }
   },
+  "publicServerLabel": {
+    "message": "ntfy.sh（公共服务器）"
+  },
   "recentMessagesHeading": {
     "message": "最近消息"
   },
@@ -150,8 +180,32 @@
       }
     }
   },
+  "serverAuthHeading": {
+    "message": "服务器登录"
+  },
+  "serverAuthHint": {
+    "message": "仅在服务器要求登录时设置。"
+  },
+  "serverErrorHint": {
+    "message": "连接失败，请检查登录信息"
+  },
   "settingsTitle": {
     "message": "设置"
+  },
+  "signInButton": {
+    "message": "登录"
+  },
+  "statusConnecting": {
+    "message": "连接中"
+  },
+  "statusError": {
+    "message": "连接失败"
+  },
+  "statusIdle": {
+    "message": "未连接"
+  },
+  "statusOpen": {
+    "message": "已连接"
   },
   "statusTitle": {
     "message": "连接状态"
@@ -172,7 +226,7 @@
     "message": "系统通知"
   },
   "topicInputPlaceholder": {
-    "message": "频道名或 ntfy.sh 链接，如 my-alerts"
+    "message": "频道名或频道链接，如 my-alerts"
   },
   "unsubscribeButton": {
     "message": "取消订阅"

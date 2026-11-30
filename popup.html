@@ -9,7 +9,8 @@
   <header>
     <img src="icons/icon.svg" alt="" class="app-icon" />
     <h1 id="page-title" data-i18n="extName">Receive from ntfy</h1>
-    <span id="status" class="status status-idle" data-i18n-title="statusTitle" title="Connection status"></span>
+    <span id="status" class="status status-idle" aria-describedby="status-tooltip"></span>
+    <div id="status-tooltip" class="status-tooltip" role="tooltip" hidden></div>
     <button type="button" id="view-toggle" class="icon-btn" data-i18n-title="settingsTitle" title="Settings"></button>
   </header>
 
@@ -45,6 +46,18 @@
 
     <ul id="topic-list"></ul>
     <p id="empty-hint" class="hint" data-i18n="noChannelsHint">No channels subscribed yet</p>
+
+    <div id="server-section" class="hidden">
+      <hr />
+      <button type="button" id="server-auth-toggle" class="collapse-header" aria-expanded="false">
+        <h2 data-i18n="serverAuthHeading">Server sign-in</h2>
+        <svg class="collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+      </button>
+      <div id="server-auth-panel" class="hidden">
+        <p class="hint-small server-hint" data-i18n="serverAuthHint">Only needed if the server requires sign-in.</p>
+        <ul id="server-list"></ul>
+      </div>
+    </div>
 
     <hr />
 

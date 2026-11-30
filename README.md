@@ -4,7 +4,7 @@
 
 **English** | [简体中文](README.zh-Hans.md) | [繁體中文](README.zh-Hant.md)
 
-A Firefox extension for subscribing to public [ntfy.sh](https://ntfy.sh) topics.
+A Firefox extension for subscribing to [ntfy](https://ntfy.sh) topics, on ntfy.sh or your own self-hosted server.
 
 <p align="center">
   <img src="screenshots/popup-en-main.png" width="320" alt="Main view screenshot" />
@@ -16,6 +16,7 @@ A Firefox extension for subscribing to public [ntfy.sh](https://ntfy.sh) topics.
 **Supported**
 
 - Subscribe to public ntfy.sh topics
+- Self-hosted ntfy servers (paste the topic link, e.g. `https://ntfy.example.com/alerts`; sign in with username and password, or an access token)
 - Desktop notifications
 - Auto-linked URLs in message body
 - Priority
@@ -27,8 +28,7 @@ A Firefox extension for subscribing to public [ntfy.sh](https://ntfy.sh) topics.
 
 **Not supported**
 
-- Account login
-- Self-hosted / private ntfy servers
+- ntfy.sh account login
 - Sending messages
 - Markdown rendering
 
@@ -37,6 +37,10 @@ A Firefox extension for subscribing to public [ntfy.sh](https://ntfy.sh) topics.
 Install from [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/receive-from-ntfy/).
 
 If the extension's language doesn't follow after switching Firefox's UI language, restart Firefox.
+
+## Self-hosted server sign-in
+
+Sign-in details (password or access token) are stored **unencrypted** in the extension's local storage on this computer, and are included in exported backup files. Every connection needs the original credential, and Firefox gives extensions no way to keep secrets in the system keychain, so encrypting it locally would not add real protection. If that concerns you, use an access token (ideally for a read-only account) instead of your password — a token can be revoked at any time.
 
 ## License
 

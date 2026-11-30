@@ -8,6 +8,24 @@
   "actionSent": {
     "message": "已傳送"
   },
+  "authPasswordPlaceholder": {
+    "message": "密碼"
+  },
+  "authTokenPlaceholder": {
+    "message": "存取權杖（tk_…）"
+  },
+  "authTypeBasic": {
+    "message": "使用者名稱和密碼"
+  },
+  "authTypeNone": {
+    "message": "不登入"
+  },
+  "authTypeToken": {
+    "message": "存取權杖"
+  },
+  "authUsernamePlaceholder": {
+    "message": "使用者名稱"
+  },
   "backTitle": {
     "message": "返回"
   },
@@ -17,38 +35,47 @@
   "backupOpenButton": {
     "message": "備份與還原…"
   },
+  "cancelButton": {
+    "message": "取消"
+  },
   "clearAllButton": {
     "message": "清除全部"
   },
   "clearChannelButton": {
     "message": "清除此頻道"
   },
+  "confirmButton": {
+    "message": "確定"
+  },
   "deleteButtonTitle": {
     "message": "刪除"
+  },
+  "editSignInTitle": {
+    "message": "修改登入方式"
   },
   "errAlreadySubscribed": {
     "message": "已經訂閱過這個頻道了"
   },
   "errEmptyInput": {
-    "message": "請輸入頻道名稱或 ntfy.sh 連結"
+    "message": "請輸入頻道名稱或頻道連結"
   },
   "errInvalidTopic": {
     "message": "無法解析出有效的頻道名稱（僅能包含英文字母、數字、底線、連字號）"
   },
-  "errNotNtfyLink": {
-    "message": "僅支援 ntfy.sh 的連結"
+  "errInvalidLink": {
+    "message": "無法辨識的連結"
   },
   "exportButton": {
     "message": "匯出備份檔案"
   },
   "exportDesc": {
-    "message": "把已訂閱的頻道和設定儲存為一個檔案，不含訊息紀錄。"
+    "message": "把已訂閱的頻道和設定儲存為一個檔案，不含訊息紀錄。自架伺服器的登入憑證也會存入檔案，請妥善保管。"
   },
   "exportHeading": {
     "message": "匯出"
   },
   "extDescription": {
-    "message": "訂閱 ntfy.sh 公開頻道，收到訊息時跳出桌面通知"
+    "message": "訂閱 ntfy.sh 或自架 ntfy 伺服器的頻道，收到訊息時跳出桌面通知"
   },
   "extName": {
     "message": "ntfy 叮"
@@ -124,6 +151,9 @@
       }
     }
   },
+  "publicServerLabel": {
+    "message": "ntfy.sh（公共伺服器）"
+  },
   "recentMessagesHeading": {
     "message": "最近訊息"
   },
@@ -150,8 +180,32 @@
       }
     }
   },
+  "serverAuthHeading": {
+    "message": "伺服器登入"
+  },
+  "serverAuthHint": {
+    "message": "僅在伺服器要求登入時設定。"
+  },
+  "serverErrorHint": {
+    "message": "連線失敗，請檢查登入資訊"
+  },
   "settingsTitle": {
     "message": "設定"
+  },
+  "signInButton": {
+    "message": "登入"
+  },
+  "statusConnecting": {
+    "message": "連線中"
+  },
+  "statusError": {
+    "message": "連線失敗"
+  },
+  "statusIdle": {
+    "message": "未連線"
+  },
+  "statusOpen": {
+    "message": "已連線"
   },
   "statusTitle": {
     "message": "連線狀態"
@@ -172,7 +226,7 @@
     "message": "系統通知"
   },
   "topicInputPlaceholder": {
-    "message": "頻道名稱或 ntfy.sh 連結，例如 my-alerts"
+    "message": "頻道名稱或頻道連結，例如 my-alerts"
   },
   "unsubscribeButton": {
     "message": "取消訂閱"

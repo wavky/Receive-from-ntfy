@@ -235,10 +235,6 @@ button {
   list-style: none;
   margin: 0;
   padding: 0;
-  max-height: var(--topic-list-max-height, 220px);
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #ccc transparent;
 }
 
 #topic-list li {
@@ -469,4 +465,260 @@ button {
 /* 被截断的文字末尾渐隐，提示后面还有内容（全称见鼠标悬停提示） */
 .topic-chip-text.truncated {
   mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
+}
+
+.topic-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* 非 ntfy.sh 频道名下方的服务器小字 */
+.topic-server {
+  color: #999;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 自建服务器的频道标签：主题绿 */
+.topic-chip.private {
+  background: #e4f3ef;
+  color: #2e7d6e;
+}
+
+.topic-chip.private:hover {
+  background: #d0ebe4;
+}
+
+.topic-chip.private.active {
+  background: #3a9e8a;
+  color: #fff;
+}
+
+/* 设置页兜底：内容压不下时在弹窗内部滚动（高度由 fitListHeight 设置，平时不限） */
+/* 滚动区域用负外边距伸到弹窗右边缘和底边（body 有 12px 内边距），再用等量内边距把内容推回原位，
+   这样滚动条贴着弹窗边缘，而不是缩在内容右侧 12px 处 */
+#settings-view {
+  margin: 0 -12px -12px 0;
+  padding: 0 12px 12px 0;
+  /* fitListHeight 按 offsetHeight（含内边距）算最大高度，这里要用 border-box 口径一致，否则多出 12px */
+  box-sizing: border-box;
+  max-height: var(--settings-max-height, none);
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #ccc transparent;
+}
+
+/* 可折叠分区的标题：外观和其它分区标题（h2）一致，右侧箭头表示可展开，避免看起来像链接 */
+.collapse-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: none;
+  color: #888;
+  font: inherit;
+  cursor: pointer;
+}
+
+.collapse-header:hover h2,
+.collapse-header:hover .collapse-chevron {
+  color: #555;
+}
+
+.collapse-chevron {
+  width: 14px;
+  height: 14px;
+  transform: rotate(-90deg);
+  transition: transform 0.15s;
+}
+
+.collapse-header[aria-expanded="true"] .collapse-chevron {
+  transform: none;
+}
+
+.server-hint {
+  margin: 4px 0 6px;
+}
+
+#server-list {
+  list-style: none;
+  margin: 0 0 4px;
+  padding: 0;
+}
+
+#server-list li {
+  margin-bottom: 6px;
+}
+
+.server-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #444;
+}
+
+/* 设置页里的状态点在白底上，不需要标题栏那圈白边 */
+.server-head .status {
+  box-shadow: none;
+  flex-shrink: 0;
+}
+
+.server-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* 域名被截断时末尾渐隐，和频道标签一致 */
+.server-name.truncated {
+  mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
+}
+
+.server-auth-type {
+  flex-shrink: 0;
+  width: 120px;
+  font-size: 13px;
+}
+
+.server-auth-fields,
+.server-auth-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.server-auth-fields {
+  margin-top: 4px;
+}
+
+.server-auth-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.primary-btn {
+  background: #3a9e8a;
+  border: 1px solid #3a9e8a;
+  border-radius: 3px;
+  color: #fff;
+}
+
+.primary-btn:hover {
+  background: #33897a;
+}
+
+/* 当前登录方式摘要：本身就是"点击修改"的入口。铅笔图标 + 悬停底色表示可点，不单独放修改按钮 */
+.server-auth-summary {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 50%;
+  padding: 2px 6px;
+  margin-right: -6px;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  color: #666;
+  font: inherit;
+  font-size: 13px;
+}
+
+.server-auth-summary:hover {
+  background: #f0f0f0;
+  color: #222;
+}
+
+.server-auth-summary-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.server-auth-summary svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  color: #aaa;
+}
+
+.server-auth-summary:hover svg {
+  color: #666;
+}
+
+.server-error-hint {
+  margin: 2px 0 0 16px;
+  font-size: 12px;
+  color: #d9534f;
+}
+
+.server-credential {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 7px;
+  font-size: 13px;
+}
+
+/* 状态灯的悬停提示（自绘，见 popup.js renderStatusTooltip） */
+.status-tooltip {
+  position: fixed;
+  z-index: 10;
+  max-width: calc(100vw - 16px);
+  box-sizing: border-box;
+  padding: 6px 10px;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  color: #333;
+  font-size: 12px;
+  line-height: 1.6;
+  pointer-events: none;
+}
+
+.status-tooltip[hidden] {
+  display: none;
+}
+
+.status-tooltip-title {
+  color: #888;
+  font-weight: 600;
+}
+
+.status-tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.status-tooltip-row .status {
+  width: 8px;
+  height: 8px;
+  box-shadow: none;
+  flex-shrink: 0;
+}
+
+.status-tooltip-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-tooltip-state {
+  flex-shrink: 0;
+  margin-left: 10px;
+  color: #888;
+  white-space: nowrap;
 }
