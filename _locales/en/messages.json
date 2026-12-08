@@ -196,7 +196,10 @@
     "message": "No read access"
   },
   "serverDeniedHint": {
-    "message": "One or more topics can't be read. Check the sign-in details or the account's permissions."
+    "message": "Some topics can't be read. Check the account's permissions."
+  },
+  "serverAllDeniedHint": {
+    "message": "No access to these topics. Check the sign-in details."
   },
   "settingsTitle": {
     "message": "Settings"

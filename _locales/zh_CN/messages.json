@@ -196,7 +196,10 @@
     "message": "没有读取权限"
   },
   "serverDeniedHint": {
-    "message": "有频道没有读取权限，请检查登录信息或账号权限"
+    "message": "部分频道无权读取，请检查账号权限"
+  },
+  "serverAllDeniedHint": {
+    "message": "无权读取频道，请检查登录信息"
   },
   "settingsTitle": {
     "message": "设置"

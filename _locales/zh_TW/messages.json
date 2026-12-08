@@ -196,7 +196,10 @@
     "message": "沒有讀取權限"
   },
   "serverDeniedHint": {
-    "message": "有頻道沒有讀取權限，請檢查登入資訊或帳號權限"
+    "message": "部分頻道無權讀取，請檢查帳號權限"
+  },
+  "serverAllDeniedHint": {
+    "message": "無權讀取頻道，請檢查登入資訊"
   },
   "settingsTitle": {
     "message": "設定"
