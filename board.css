@@ -167,6 +167,16 @@ h1 {
   color: #aaa;
 }
 
+/* 拖动排序时浮起的频道项：白底圆角，和选中/悬停的底色形状一致 */
+.channel-list li.drag-ghost {
+  background: #fff;
+  border-radius: 6px;
+}
+
+.channel-list li.drag-ghost .channel {
+  margin-bottom: 0;
+}
+
 .channel-divider {
   height: 1px;
   margin: 6px 4px;

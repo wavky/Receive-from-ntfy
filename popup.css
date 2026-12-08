@@ -270,6 +270,35 @@ button {
   font-size: 13px;
 }
 
+/* 订阅列表左侧的拖动手柄：平时淡灰，悬停该行时加深 */
+.drag-handle {
+  display: flex;
+  flex-shrink: 0;
+  margin-left: -2px;
+  padding: 2px;
+  color: #ccc;
+  cursor: grab;
+}
+
+.drag-handle svg {
+  width: 10px;
+  height: 16px;
+}
+
+#topic-list li:hover .drag-handle {
+  color: #888;
+}
+
+/* 订阅列表的行本身没有底色，浮起时补上白底和圆角 */
+#topic-list li.drag-ghost {
+  background: #fff;
+  border-radius: 6px;
+}
+
+#topic-list .topic-label {
+  flex: 1;
+}
+
 /* 设置页的订阅列表优先完整显示：频道名、服务器地址太长时折行（任意位置断开），不截断。
    "取消订阅"按钮固定不折行 */
 .topic-list-name {

@@ -68,15 +68,17 @@ function markRead(ids) {
 
 // 在队列里执行：按 keep 过滤当前消息列表，消息和未读一起写回（删掉的消息不再算未读）
 function filterMessages(keep) {
-  return serial(async () => {
-    const { messages } = await browser.storage.local.get({ messages: [] });
-    const next = messages.filter(keep);
-    if (next.length === messages.length) return;
-    const exists = new Set(next.map((m) => m.id));
-    unreadIds = unreadIds.filter((id) => exists.has(id));
-    await browser.storage.local.set({ messages: next, unreadIds });
-    updateBadge(unreadIds.length);
-  });
+  return serial(() => filterMessagesNow(keep));
+}
+
+async function filterMessagesNow(keep) {
+  const { messages } = await browser.storage.local.get({ messages: [] });
+  const next = messages.filter(keep);
+  if (next.length === messages.length) return;
+  const exists = new Set(next.map((m) => m.id));
+  unreadIds = unreadIds.filter((id) => exists.has(id));
+  await browser.storage.local.set({ messages: next, unreadIds });
+  updateBadge(unreadIds.length);
 }
 
 // 弹窗、看板的删除和清除：ids 删指定的几条，topics 删这些频道的全部消息，all 清空
@@ -89,9 +91,13 @@ function deleteMessages({ ids, topics, all }) {
 
 // 只保留订阅中的频道的消息：退订时连同这个频道的消息一起删掉；
 // 旧版本退订时不删消息，启动时也清一遍
-async function dropUnsubscribedMessages() {
-  const { topics } = await browser.storage.local.get({ topics: [] });
-  await filterMessages((m) => topics.includes(m.topic));
+// topics 要在队列任务里读：recordMessageNow 也是在队列里按当时的 topics 决定收不收，
+// 在队列外读的话，退订后马上又订回来时，会按旧列表删掉订回来之后刚收的消息
+function dropUnsubscribedMessages() {
+  return serial(async () => {
+    const { topics } = await browser.storage.local.get({ topics: [] });
+    await filterMessagesNow((m) => topics.includes(m.topic));
+  });
 }
 
 // 历史条数调小（设置页、恢复备份）后，截掉超出新上限的旧消息
@@ -308,6 +314,11 @@ class ServerConnection {
     if (this.watchdogTimer) return;
     this.watchdogTimer = setTimeout(() => {
       this.watchdogTimer = null;
+      // 尝试到点还没结果，按失败算（首次连接卡住时状态灯不要一直黄着）
+      if (this.attempting) {
+        this.attempting = false;
+        this.setStatus("error");
+      }
       this.connect();
     }, RECONNECT_WATCHDOG_MS);
   }
@@ -368,6 +379,9 @@ class ServerConnection {
     this.attempting = true;
     const es = new EventSource(url);
     this.es = es;
+    // 这次尝试本身也要有超时：卡在建连（比如路由器重启时 SYN 一直重传）既不 open 也不 error，
+    // 不设的话只能等系统 TCP 超时（可能好几分钟）。onopen 时清掉
+    this.scheduleWatchdog();
 
     // 注意：ntfy 的 open 帧是具名 SSE 事件 "open"，和 EventSource 原生的连接建立事件同名，
     // 两者都会进 onopen；原生事件没有 data，parseFrame 会返回 null，noteAlive 只重置心跳计时
@@ -443,6 +457,8 @@ async function syncConnections() {
     if (!byServer.has(server)) byServer.set(server, []);
     byServer.get(server).push(topic);
   }
+  // 连接里的频道按名字排：订阅列表拖动排序只改了显示顺序，同一台服务器的频道集合没变，不应该重连
+  for (const list of byServer.values()) list.sort();
 
   for (const [server, conn] of connections) {
     if (!byServer.has(server)) {

@@ -250,7 +250,7 @@
     "message": "没有匹配的消息"
   },
   "boardMultiSelectHint": {
-    "message": "$KEY$ + 点击可同时选择多个频道",
+    "message": "$KEY$ + 点击可同时选择多个频道，拖动可调整顺序",
     "placeholders": {
       "key": {
         "content": "$1"
@@ -281,6 +281,9 @@
   },
   "boardClearSearchTitle": {
     "message": "清除关键词"
+  },
+  "dragToReorderTitle": {
+    "message": "拖动调整顺序"
   },
   "clearConfirmButton": {
     "message": "确认清除 $COUNT$ 条",

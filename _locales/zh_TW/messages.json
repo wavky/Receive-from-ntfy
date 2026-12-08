@@ -250,7 +250,7 @@
     "message": "沒有符合的訊息"
   },
   "boardMultiSelectHint": {
-    "message": "$KEY$ + 點擊可同時選擇多個頻道",
+    "message": "$KEY$ + 點擊可同時選擇多個頻道，拖曳可調整順序",
     "placeholders": {
       "key": {
         "content": "$1"
@@ -281,6 +281,9 @@
   },
   "boardClearSearchTitle": {
     "message": "清除關鍵字"
+  },
+  "dragToReorderTitle": {
+    "message": "拖曳調整順序"
   },
   "clearConfirmButton": {
     "message": "確認清除 $COUNT$ 筆",

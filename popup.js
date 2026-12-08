@@ -126,12 +126,41 @@ async function setTopics(topics) {
   await browser.storage.local.set({ topics });
 }
 
+const GRIP_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 16" fill="currentColor">
+  <circle cx="3" cy="3" r="1.4"/><circle cx="7" cy="3" r="1.4"/>
+  <circle cx="3" cy="8" r="1.4"/><circle cx="7" cy="8" r="1.4"/>
+  <circle cx="3" cy="13" r="1.4"/><circle cx="7" cy="13" r="1.4"/>
+</svg>`;
+
+// 订阅列表按手柄拖，频道标签整个拖；拖完写回 topics，两处和看板左栏一起按新顺序重绘
+// 拖动中别处改了 topics（看板排序、恢复备份）就推迟重绘，否则正在拖的元素被换掉，松手后列表里多出一行
+let pendingTopics = null;
+const flushPendingRender = () => {
+  if (!pendingTopics) return;
+  const topics = pendingTopics;
+  pendingTopics = null;
+  render(topics);
+};
+const topicListSort = makeSortable(listEl, { item: "li", handle: ".drag-handle", onDragEnd: flushPendingRender });
+const topicChipsSort = makeSortable(topicChipsEl, { item: ".topic-chip", axis: "wrap", onDragEnd: flushPendingRender });
+
 function render(topics) {
+  if (topicListSort.dragging || topicChipsSort.dragging) {
+    pendingTopics = topics;
+    return;
+  }
   listEl.replaceChildren();
   emptyHint.style.display = topics.length === 0 ? "block" : "none";
 
   for (const topic of topics) {
     const li = document.createElement("li");
+    li.dataset.key = topic;
+
+    // 拖动手柄：只从这里拖，频道名是链接、按钮要能正常点
+    const grip = document.createElement("span");
+    grip.className = "drag-handle";
+    grip.title = browser.i18n.getMessage("dragToReorderTitle");
+    grip.appendChild(svgToElement(GRIP_ICON));
 
     const name = document.createElement("a");
     name.className = "topic-link topic-list-name";
@@ -172,6 +201,7 @@ function render(topics) {
       await browser.storage.local.set(update);
     });
 
+    li.appendChild(grip);
     li.appendChild(label);
     li.appendChild(removeBtn);
     listEl.appendChild(li);
@@ -445,6 +475,7 @@ function renderTopicChips(topics) {
     const chip = document.createElement("button");
     chip.type = "button";
     chip.className = "topic-chip";
+    chip.dataset.key = topic;
     chip.classList.toggle("active", topic === activeTopicFilter);
     // 自建服务器的频道换成主题绿，和 ntfy.sh 的蓝色区分开
     chip.classList.toggle("private", parseSubscription(topic).server !== DEFAULT_SERVER);

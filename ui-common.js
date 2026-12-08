@@ -516,6 +516,8 @@ function createReadTracker({ root, isActive = () => true, topInset = () => 0, on
       observer.disconnect();
       observed.clear();
       visibleNow.clear();
+      // 看板的吸顶标题栏高度随选择变（选具体频道时多一行服务器名），重建列表时按当前高度重算遮挡
+      buildObserver();
     },
     // 渲染出的每个条目都交给它观察：未读的（和刚读过、还在淡出的）加高亮。
     // 已读的也要观察，之后它可能变回未读（比如别处的未读记录晚一步同步过来），到时要知道它露没露出来
@@ -528,4 +530,133 @@ function createReadTracker({ root, isActive = () => true, topInset = () => 0, on
     // 页面回到前台、切换视图后调用，把当前已经露出来的结算掉
     recheck: check
   };
+}
+
+// ---------- 拖动排序 ----------
+// 订阅顺序就是 topics 数组的顺序：弹窗的订阅列表、频道标签，看板左栏都按它排，拖动任一处都写回 topics。
+// 不用 HTML5 拖放（draggable）：拖动时的半透明影像和放下判定由浏览器决定，按钮、标签这类元素表现不一，
+// 自己用 pointer 事件做：按下后移动超过几像素才算拖动（不影响普通点击）。
+// 拖动时复制一份浮起来跟着鼠标走（ghost），原位置的元素变淡留作占位，随鼠标位置在列表里挪动；
+// 松手后按新顺序写存储。ghost 放在同一个容器里（position: fixed 不占位），
+// 这样 #topic-list li、.topic-chips.compact 这类依赖父级的样式照样生效
+//   item：可拖的元素（要带 data-key），handle：只能从这里拖（不给就是整个 item），
+//   axis："y" 竖排列表，只看纵坐标（拖出列表上下两端就放到最前/最后）；"wrap" 横排折行的标签，看鼠标落在哪个标签里
+const DRAG_THRESHOLD_PX = 4;
+
+function makeSortable(container, { item, handle = null, axis = "y", onDragEnd = null }) {
+  let dragging = false;
+
+  container.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    if (handle && !e.target.closest(handle)) return;
+    const el = e.target.closest(item);
+    if (!el || !container.contains(el) || !el.dataset.key) return;
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const before = keysOf();
+    let active = false;
+    let ghost = null;
+    let offsetX = 0;
+    let offsetY = 0;
+    let last = null; // 上一次换位的目标
+
+    function keysOf() {
+      return [...container.querySelectorAll(item)].map((n) => n.dataset.key).filter(Boolean);
+    }
+
+    function move(ev) {
+      if (!active) {
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < DRAG_THRESHOLD_PX) return;
+        active = true;
+        dragging = true;
+        const rect = el.getBoundingClientRect();
+        offsetX = startX - rect.left;
+        offsetY = startY - rect.top;
+        ghost = el.cloneNode(true);
+        delete ghost.dataset.key;
+        ghost.classList.add("drag-ghost");
+        ghost.setAttribute("aria-hidden", "true");
+        ghost.style.width = `${rect.width}px`;
+        ghost.style.height = `${rect.height}px`;
+        container.prepend(ghost);
+        el.classList.add("dragging");
+        document.documentElement.classList.add("sorting");
+      }
+      ev.preventDefault();
+      ghost.style.left = `${ev.clientX - offsetX}px`;
+      ghost.style.top = `${ev.clientY - offsetY}px`;
+      const others = [...container.querySelectorAll(item)].filter((n) => n !== el && n.dataset.key);
+      if (others.length === 0) return;
+      // 鼠标移到哪一项上，被拖的就占它的位置：原来在它后面就放到它前面，原来在它前面就放到它后面。
+      // 不按目标的左右/上下半区判定：拖到某个标签上就该换到那个位置，半区判定会落到它后面一格（实测反馈）
+      let target = null;
+      let placeBefore = false;
+      if (axis === "y" && ev.clientY < others[0].getBoundingClientRect().top) {
+        target = others[0];
+        placeBefore = true;
+      } else if (axis === "y" && ev.clientY > others[others.length - 1].getBoundingClientRect().bottom) {
+        target = others[others.length - 1];
+      } else {
+        target = others.find((n) => {
+          const r = n.getBoundingClientRect();
+          const inY = ev.clientY >= r.top && ev.clientY <= r.bottom;
+          return axis === "y" ? inY : inY && ev.clientX >= r.left && ev.clientX <= r.right;
+        }) || null;
+        if (target) placeBefore = Boolean(target.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+      }
+      // 鼠标在空隙或占位（被拖元素自己）上：不动。换位后鼠标通常正好落在占位上，
+      // 移到别的项上才再换；还停在刚换过的目标上（行高不一时会这样）也不动，免得来回跳
+      if (!target) {
+        last = null;
+        return;
+      }
+      if (target === last) return;
+      last = target;
+      const ref = placeBefore ? target : target.nextSibling;
+      if (ref !== el && el.nextSibling !== ref) target.parentNode.insertBefore(el, ref);
+    }
+
+    function end() {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      if (!active) return;
+      ghost.remove();
+      el.classList.remove("dragging");
+      document.documentElement.classList.remove("sorting");
+      dragging = false;
+      // 拖动结束时紧跟着的那次 click 不算点击（否则松手就切换了筛选/选中）
+      const swallow = (ev) => {
+        ev.stopPropagation();
+        ev.preventDefault();
+      };
+      window.addEventListener("click", swallow, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0);
+      const after = keysOf();
+      if (after.join("\n") !== before.join("\n")) saveTopicOrder(after);
+      if (onDragEnd) onDragEnd();
+    }
+
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+  });
+
+  return {
+    get dragging() {
+      return dragging;
+    }
+  };
+}
+
+// 按拖完的顺序重排 topics。读当前存储再排：拖动期间别处新订阅、退订的频道不会被覆盖掉，
+// 不在 keys 里的（新订阅的）保持原来的相对顺序排在后面
+async function saveTopicOrder(keys) {
+  const { topics } = await browser.storage.local.get({ topics: [] });
+  const rank = new Map(keys.map((k, i) => [k, i]));
+  const pos = (t) => (rank.has(t) ? rank.get(t) : keys.length + topics.indexOf(t));
+  const next = [...topics].sort((a, b) => pos(a) - pos(b));
+  if (next.join("\n") === topics.join("\n")) return;
+  await browser.storage.local.set({ topics: next });
 }

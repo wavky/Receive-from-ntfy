@@ -294,3 +294,26 @@
   color: #999;
   font-size: 13px;
 }
+
+/* 拖动排序（makeSortable）：拖动中整页不选中文字、光标保持抓取状态；被拖的项半透明 */
+.sorting,
+.sorting * {
+  user-select: none;
+  cursor: grabbing !important;
+}
+
+/* 原位置留一个淡淡的占位，表示松手后会落在这里 */
+.dragging {
+  opacity: 0.25;
+}
+
+/* 跟着鼠标走的浮起副本：阴影 + 略微放大，left/top 由脚本设置 */
+.drag-ghost {
+  position: fixed;
+  z-index: 1000;
+  margin: 0;
+  box-sizing: border-box;
+  pointer-events: none;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+  transform: scale(1.03);
+}

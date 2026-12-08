@@ -250,7 +250,7 @@
     "message": "No matching messages"
   },
   "boardMultiSelectHint": {
-    "message": "$KEY$ + click to select multiple channels",
+    "message": "$KEY$ + click to select multiple channels; drag to reorder",
     "placeholders": {
       "key": {
         "content": "$1"
@@ -281,6 +281,9 @@
   },
   "boardClearSearchTitle": {
     "message": "Clear search"
+  },
+  "dragToReorderTitle": {
+    "message": "Drag to reorder"
   },
   "clearConfirmButton": {
     "message": "Confirm: clear $COUNT$",

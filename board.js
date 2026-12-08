@@ -101,6 +101,8 @@ function unseenCount(key) {
 
 function buildChannelItem(key) {
   const li = document.createElement("li");
+  // "全部频道"不带 key，不参与拖动排序
+  if (key !== null) li.dataset.key = key;
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "channel";
@@ -155,7 +157,23 @@ function buildChannelItem(key) {
   return li;
 }
 
+// 左栏整个频道项可拖动排序，和弹窗共用 topics 的顺序。
+// 拖动中新消息到达也要重绘左栏（未读数），重绘会把正在拖的元素换掉，所以推迟到松手后
+let channelsRenderPending = false;
+const channelSort = makeSortable(channelListEl, {
+  item: "li[data-key]",
+  onDragEnd() {
+    if (!channelsRenderPending) return;
+    channelsRenderPending = false;
+    renderChannels();
+  }
+});
+
 function renderChannels() {
+  if (channelSort.dragging) {
+    channelsRenderPending = true;
+    return;
+  }
   const items = [buildChannelItem(null)];
   const divider = document.createElement("li");
   divider.className = "channel-divider";
