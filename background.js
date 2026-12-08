@@ -114,11 +114,17 @@ function recordMessage(topic, data) {
 }
 
 async function recordMessageNow(topic, data) {
-  const { messages = [], historyLimit = DEFAULT_HISTORY_LIMIT } =
+  const { messages = [], topics = [], historyLimit = DEFAULT_HISTORY_LIMIT } =
     await browser.storage.local.get({
       messages: [],
+      topics: [],
       historyLimit: DEFAULT_HISTORY_LIMIT
     });
+  // 刚退订、旧连接还没来得及关时到达的消息不收，否则会在退订清理之后又写进来
+  if (!topics.includes(topic)) return false;
+  // isDuplicate 记的 id 有上限，挤出去之后 since= 补发的老消息会再来一次：
+  // 已经在列表里的不重复写，也不重新算未读
+  if (data.id && messages.some((m) => m.id === data.id)) return false;
 
   const entry = {
     id: data.id || `${topic}-${Date.now()}`,
@@ -148,6 +154,7 @@ async function recordMessageNow(topic, data) {
     unreadIds
   });
   updateBadge(unreadIds.length);
+  return true;
 }
 
 async function showNotification(topic, data) {
@@ -168,14 +175,17 @@ async function showNotification(topic, data) {
   }
 }
 
-// 断线重连等情况下 SSE 有小概率重复推送同一条消息，用最近见过的 id 兜底去重
+// 断线重连等情况下 SSE 有小概率重复推送同一条消息，用最近见过的 id 兜底去重。
+// 记的条数要比历史上限多：用户删掉、清除的消息不在列表里了，只能靠这里挡住 since= 补发；
+// 列表里还在的由 recordMessageNow 再查一次
+const SEEN_ID_LIMIT = MAX_HISTORY_LIMIT * 2;
 const seenMessageIds = new Set();
 
 function isDuplicate(id) {
   if (!id) return false;
   if (seenMessageIds.has(id)) return true;
   seenMessageIds.add(id);
-  if (seenMessageIds.size > 200) {
+  if (seenMessageIds.size > SEEN_ID_LIMIT) {
     seenMessageIds.delete(seenMessageIds.values().next().value);
   }
   return false;
@@ -196,9 +206,12 @@ function handleFrame(server, data) {
   if (isDuplicate(data.id)) return;
 
   const key = makeSubscription(server, data.topic);
-  showNotification(key, data);
-  maybePlayDing(data);
-  recordMessage(key, data);
+  // 真写进列表了才弹通知、响提示音：退订残留和补发的重复消息不打扰用户
+  recordMessage(key, data).then((recorded) => {
+    if (!recorded) return;
+    showNotification(key, data);
+    maybePlayDing(data);
+  }, () => {}); // 写入失败 serial() 已经记了日志
 }
 
 async function maybePlayDing(data) {
@@ -258,6 +271,9 @@ class ServerConnection {
     this.topics = [];
     this.credential = "null"; // 规范化后的凭据 JSON，方便比较有没有变
     this.status = "idle";
+    // 本插件主动发起的这次连接还没有结果（没 open 也没 error）。出错后的重试期间 status 保持 error，
+    // online 事件靠它分辨"刚发起、正在连"和"已经失败、等着重试"，前者不打断
+    this.attempting = false;
     this.watchdogTimer = null;
     this.heartbeatTimer = null;
     // connect() 中间有 await，watchdog、online 事件、订阅变更可能同时触发它。
@@ -346,7 +362,10 @@ class ServerConnection {
     const query = params.toString();
     const url = `${this.server}/${this.topics.map(encodeURIComponent).join(",")}/sse${query ? `?${query}` : ""}`;
 
-    this.setStatus("connecting");
+    // 出错后的重试（watchdog、心跳超时、网络恢复）保持 error，等真连上再变绿：
+    // 否则每 10 秒重试一次，状态灯都会 红 → 黄 → 红 跳一下
+    if (this.status !== "error") this.setStatus("connecting");
+    this.attempting = true;
     const es = new EventSource(url);
     this.es = es;
 
@@ -354,6 +373,7 @@ class ServerConnection {
     // 两者都会进 onopen；原生事件没有 data，parseFrame 会返回 null，noteAlive 只重置心跳计时
     es.onopen = (event) => {
       if (generation !== this.generation) return;
+      this.attempting = false;
       this.clearWatchdog();
       this.setStatus("open");
       this.noteAlive(parseFrame(event.data));
@@ -376,6 +396,7 @@ class ServerConnection {
       if (generation !== this.generation) return;
       // EventSource 会自动重连，这里先只更新状态；如果一直没恢复，watchdog 会强制重连。
       // 认证失败（401/403）时 EventSource 不会自动重连，也是靠 watchdog 每 10 秒重试
+      this.attempting = false;
       this.clearHeartbeat();
       this.setStatus("error");
       this.scheduleWatchdog();
@@ -395,7 +416,9 @@ function publishStatus() {
     for (const [server, conn] of connections) serverStatus[server] = conn.status;
     const all = Object.values(serverStatus);
     let status = "idle";
-    if (all.includes("error")) status = "error";
+    // 全部失败才算 error；只有部分失败时是 partial（同样红灯，但呼吸闪烁），提示"还有服务器在正常收消息"
+    const errors = all.filter((s) => s === "error").length;
+    if (errors > 0) status = errors === all.length ? "error" : "partial";
     else if (all.includes("connecting")) status = "connecting";
     else if (all.length > 0) status = "open";
     setStatus(status);
@@ -449,7 +472,7 @@ async function syncConnections() {
 window.addEventListener("online", () => {
   for (const conn of connections.values()) {
     // 已连上或正在建立连接的不动，只重连出错的，免得把 watchdog 刚发起的连接打断
-    if (conn.es && conn.es.readyState !== EventSource.CLOSED && conn.status !== "error") continue;
+    if (conn.es && conn.es.readyState !== EventSource.CLOSED && (conn.status !== "error" || conn.attempting)) continue;
     conn.connect();
   }
 });

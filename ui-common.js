@@ -478,7 +478,18 @@ function createReadTracker({ root, isActive = () => true, topInset = () => 0, on
       ids.push(id);
     }
     if (ids.length === 0) return;
-    browser.runtime.sendMessage({ type: "markRead", ids }).catch((e) => console.error("[ntfy] markRead", e));
+    browser.runtime.sendMessage({ type: "markRead", ids }).catch((e) => {
+      // 后台没收到（比如扩展正在重载）：放回未读，下次滚动或存储变化时再发，
+      // 不然这几条在本页一直算已读，存储里却还是未读，角标消不掉
+      console.error("[ntfy] markRead", e);
+      for (const id of ids) {
+        sent.delete(id);
+        unread.add(id);
+        clearTimeout(fading.get(id));
+        fading.delete(id);
+      }
+      onChange();
+    });
     onChange();
   }
 

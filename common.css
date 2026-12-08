@@ -13,6 +13,21 @@
 .status-open { background: #5cb85c; }
 .status-error { background: #d9534f; }
 
+/* 部分服务器失败：和全部失败同一个红色（10px 的圆点上红橙和红分不清），只靠闪烁区分。
+   亮灭硬切换（step-end），2 秒一个来回，灭的半拍留一点影子，不至于整个点消失 */
+.status-partial {
+  background: #d9534f;
+  animation: status-blink 2s step-end infinite;
+}
+
+@keyframes status-blink {
+  50% { opacity: 0.15; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-partial { animation: none; }
+}
+
 .msg-item {
   padding: 6px 4px;
   border-bottom: 1px solid #eee;

@@ -186,7 +186,7 @@ function render(topics) {
 // 自建服务器的登录：每个用到的非 ntfy.sh 服务器一项，小圆点是这台服务器的连接状态。
 // 登录方式用下拉框明确选（不登录 / 用户名和密码 / 访问令牌），不靠输入内容猜。
 // 凭据存在 serverAuth（服务器地址 -> 凭据对象，见 shared.js 的 normalizeCredential），后台监听到变化会重连这台服务器。
-// 平时收起，点"服务器登录"展开；刚订阅一个还没设置登录的私服时自动展开，免得找不到入口
+// 平时收起，点"服务器登录"展开；刚订阅一个还没设置登录的私服、或打开弹窗时有私服连接失败，自动展开，免得找不到入口
 const serverSection = document.getElementById("server-section");
 const serverAuthToggle = document.getElementById("server-auth-toggle");
 const serverAuthPanel = document.getElementById("server-auth-panel");
@@ -773,6 +773,14 @@ browser.storage.onChanged.addListener((changes, area) => {
   updateSoundLevelLabel();
   historyLimitInput.value = historyLimit;
   historyLimitValueInput.value = historyLimit;
+
+  // 打开弹窗时有私服连接失败，就默认展开"服务器登录"：失败多半是登录信息不对，直接给出入口和提示。
+  // 只在打开时判断一次，之后状态变化不再自动开合，免得和用户手动收起打架
+  const failedPrivate = topics.some((t) => {
+    const { server } = parseSubscription(t);
+    return server !== DEFAULT_SERVER && serverStatus[server] === "error";
+  });
+  if (failedPrivate) setServerAuthExpanded(true);
 
   // 一个频道都没订阅时，直接打开设置页方便新用户找到订阅入口
   setView(topics.length === 0 ? "settings" : "main");
