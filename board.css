@@ -1,0 +1,390 @@
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  /* 再窄就出横向滚动条，不让左栏和消息区的标题栏挤坏 */
+  min-width: 520px;
+  display: flex;
+  flex-direction: column;
+  background: #f2f4f6;
+  font-family: -apple-system, "Segoe UI", sans-serif;
+  font-size: 15px;
+  color: #222;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+.hint {
+  color: #888;
+  text-align: center;
+}
+
+/* ---------- 标题栏 ---------- */
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 20px;
+  background: #3a9e8a;
+  flex-shrink: 0;
+}
+
+.app-icon {
+  width: 30px;
+  height: 30px;
+  padding: 3px;
+  box-sizing: border-box;
+  background: #fff;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+h1 {
+  font-size: 18px;
+  margin: 0;
+  color: #fff;
+}
+
+.board-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+/* ---------- 左栏：频道列表 ---------- */
+
+.sidebar {
+  flex: 0 0 240px;
+  overflow-y: auto;
+  /* 给滚动条预留位置：内容超高、滚动条出现时宽度不变，不会整体抽动一下 */
+  scrollbar-gutter: stable;
+  background: #fff;
+  border-right: 1px solid #e3e6e8;
+  scrollbar-width: thin;
+  scrollbar-color: #ccc transparent;
+}
+
+.channel-list {
+  list-style: none;
+  margin: 0;
+  padding: 8px;
+}
+
+.channel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px 7px 12px;
+  margin-bottom: 2px;
+  background: none;
+  border: none;
+  border-left: 3px solid transparent;
+  border-radius: 6px;
+  color: #333;
+  font: inherit;
+  text-align: left;
+}
+
+/* 底色两档，同色相（ntfy.sh 蓝 215°、私服绿 163°）：选中亮度约 90%，悬停约 95%，像是选中效果的预览。
+   早先选中色亮度 95% 左右、悬停再淡一档，蓝和绿几乎分不出来，所以整体提高了饱和度。
+   已选中的悬停时保持选中色 */
+.channel:hover {
+  background: hsl(215, 85%, 95%);
+}
+
+.channel.private:hover {
+  background: hsl(163, 45%, 93%);
+}
+
+/* 选中：ntfy.sh 频道蓝色，私服频道主题绿，和弹窗里的频道标签一致 */
+.channel.active {
+  background: hsl(215, 85%, 90%);
+  border-left-color: #2f80ed;
+}
+
+.channel.private.active {
+  background: hsl(163, 45%, 86%);
+  border-left-color: #3a9e8a;
+}
+
+.channel-label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.channel-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.channel.active .channel-name {
+  font-weight: 600;
+}
+
+.channel-server {
+  font-size: 11px;
+  color: #999;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 连接失败的红点：白底上不需要标题栏那圈白边 */
+.channel-status {
+  flex-shrink: 0;
+  box-shadow: none;
+}
+
+.channel-badge {
+  flex-shrink: 0;
+  min-width: 20px;
+  padding: 1px 6px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: #d9534f;
+  color: #fff;
+  font-size: 12px;
+  text-align: center;
+}
+
+.channel-hint {
+  margin: 12px 12px 4px;
+  font-size: 12px;
+  color: #aaa;
+}
+
+.channel-divider {
+  height: 1px;
+  margin: 6px 4px;
+  background: #eee;
+}
+
+/* ---------- 右栏：消息流 ---------- */
+
+.stream {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  /* 同左栏：消息多到出现滚动条时，消息卡片的宽度和位置不跟着变 */
+  scrollbar-gutter: stable;
+  padding: 16px 24px;
+}
+
+.stream-inner {
+  max-width: 820px;
+  margin: 0 auto;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.stream-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #eee;
+  position: sticky;
+  top: -16px;
+  background: #fff;
+  border-radius: 8px 8px 0 0;
+  z-index: 1;
+}
+
+.stream-title {
+  flex: 1;
+  /* 窗口窄时标题也保底显示几个字，不被搜索框挤没 */
+  min-width: 5em;
+  display: flex;
+  flex-direction: column;
+}
+
+.stream-name {
+  font-size: 18px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "全部"没有对应的频道页，不显示成链接 */
+.stream-name:not([href]) {
+  cursor: default;
+  text-decoration: none;
+}
+
+.stream-server {
+  font-size: 12px;
+  color: #999;
+}
+
+/* 搜索框和右侧的清除按钮：按钮叠在输入框里面，输入框右边留出位置 */
+.search-wrap {
+  position: relative;
+  display: flex;
+  flex: 0 1 280px;
+  min-width: 120px;
+}
+
+.search-clear {
+  position: absolute;
+  top: 50%;
+  right: 7px;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #e4e6e9;
+  color: #666;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.search-clear:hover {
+  background: #d4d7db;
+  color: #222;
+}
+
+.search-clear[hidden] {
+  display: none;
+}
+
+.search {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 34px 0 12px;
+  border: 1px solid #d6d9dc;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+}
+
+.search:focus {
+  border-color: #2f80ed;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(47, 128, 237, 0.15);
+}
+
+.clear-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+  background: none;
+  border: none;
+  padding: 0;
+  color: #2f80ed;
+  font: inherit;
+  font-size: 13px;
+}
+
+.clear-btn:disabled {
+  color: #ccc;
+}
+
+/* 几种文字叠在同一个格子里，按钮宽度取最长的那种，右对齐；只显示当前那种（隐藏的不进无障碍名称） */
+.clear-btn {
+  display: inline-grid;
+  justify-items: end;
+}
+
+.clear-btn > span {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+
+.clear-btn > span.active {
+  visibility: visible;
+}
+
+.msg-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+#message-empty {
+  margin: 0;
+  padding: 40px 0;
+}
+
+/* ---------- 消息卡片（在 common.css 基础上放大） ---------- */
+
+/* 左右留白放在每条消息自己身上（不放在列表上），高亮和悬停的底色才能铺满整行 */
+.msg-item {
+  padding: 12px 24px;
+}
+
+.msg-top {
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+
+/* 标题和时间同一行时（只选了一个频道），这一行用正文字号，见 common.css 的 .msg-top-inline */
+.msg-top.msg-top-inline {
+  font-size: inherit;
+  margin-bottom: 2px;
+}
+
+.msg-priority svg,
+.msg-attach svg {
+  width: 15px;
+  height: 15px;
+}
+
+.msg-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.msg-delete {
+  font-size: 18px;
+  visibility: hidden;
+}
+
+.msg-item:hover .msg-delete {
+  visibility: visible;
+}
+
+.msg-tag-text {
+  font-size: 12px;
+}
+
+.msg-action-btn {
+  font-size: 13px;
+  padding: 4px 10px;
+}
+
+
+/* ---------- 窄窗口 ---------- */
+
+@media (max-width: 800px) {
+  .sidebar {
+    flex-basis: 180px;
+  }
+
+  .stream {
+    padding: 12px;
+  }
+
+  .stream-head {
+    top: -12px;
+    gap: 8px;
+  }
+}

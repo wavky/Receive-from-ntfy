@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <title>Receive from ntfy</title>
+  <link rel="stylesheet" href="common.css" />
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
@@ -11,6 +12,7 @@
     <h1 id="page-title" data-i18n="extName">Receive from ntfy</h1>
     <span id="status" class="status status-idle" aria-describedby="status-tooltip"></span>
     <div id="status-tooltip" class="status-tooltip" role="tooltip" hidden></div>
+    <button type="button" id="open-board" class="icon-btn" data-i18n-title="openBoardTitle" title="Open message board"></button>
     <button type="button" id="view-toggle" class="icon-btn" data-i18n-title="settingsTitle" title="Settings"></button>
   </header>
 
@@ -23,7 +25,10 @@
 
     <div class="section-header">
       <h2 data-i18n="recentMessagesHeading">Recent messages</h2>
-      <button type="button" id="clear-messages" class="link-btn" data-i18n="clearAllButton">Clear all</button>
+      <span class="section-actions">
+        <button type="button" id="clear-cancel" class="link-btn link-btn-muted" data-i18n="cancelButton" hidden>Cancel</button>
+        <button type="button" id="clear-messages" class="link-btn" data-i18n="clearAllButton">Clear all</button>
+      </span>
     </div>
     <ul id="message-list"></ul>
     <p id="message-empty-hint" class="hint" data-i18n="noMessagesHint">No messages yet</p>
@@ -84,8 +89,8 @@
     <div class="setting-row">
       <span data-i18n="historyLimitLabel">Message history to keep</span>
       <span class="range-wrap">
-        <input type="range" id="history-limit-input" min="1" max="100" step="1" />
-        <input type="number" id="history-limit-value" class="range-value" min="1" max="100" />
+        <input type="range" id="history-limit-input" min="1" max="500" step="1" />
+        <input type="number" id="history-limit-value" class="range-value" min="1" max="500" />
       </span>
     </div>
 
@@ -107,6 +112,7 @@
 
   <script src="shared.js"></script>
   <script src="emoji-map.js"></script>
+  <script src="ui-common.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

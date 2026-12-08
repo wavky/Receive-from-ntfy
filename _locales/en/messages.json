@@ -233,5 +233,61 @@
   },
   "unsubscribeButton": {
     "message": "Unsubscribe"
+  },
+  "openBoardTitle": {
+    "message": "Open message board in a tab"
+  },
+  "boardNoChannelsHint": {
+    "message": "No channels subscribed yet. Subscribe from the toolbar popup."
+  },
+  "boardAllChannels": {
+    "message": "All channels"
+  },
+  "boardSearchPlaceholder": {
+    "message": "Search messages"
+  },
+  "boardNoMatchHint": {
+    "message": "No matching messages"
+  },
+  "boardMultiSelectHint": {
+    "message": "$KEY$ + click to select multiple channels",
+    "placeholders": {
+      "key": {
+        "content": "$1"
+      }
+    }
+  },
+  "boardSelectedCount": {
+    "message": "$COUNT$ channels",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "boardClearSelectedButton": {
+    "message": "Clear selected channels"
+  },
+  "boardClearResultsButton": {
+    "message": "Clear search results"
+  },
+  "clearMessagesConfirm": {
+    "message": "Clear these $COUNT$ messages?",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "boardClearSearchTitle": {
+    "message": "Clear search"
+  },
+  "clearConfirmButton": {
+    "message": "Confirm: clear $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   }
 }

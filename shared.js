@@ -76,7 +76,7 @@ function serverLabel(server) {
 
 const DEFAULT_HISTORY_LIMIT = 20;
 const MIN_HISTORY_LIMIT = 1;
-const MAX_HISTORY_LIMIT = 100;
+const MAX_HISTORY_LIMIT = 500;
 
 // 消息列表最大高度（像素）。Firefox 弹窗整体上限 600px，减去标题栏、频道区等，
 // 上限取 440；实际高度还会在 popup.js 里按剩余空间自动收缩

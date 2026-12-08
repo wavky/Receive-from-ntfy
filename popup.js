@@ -54,16 +54,6 @@ function extractSubscription(raw) {
   return { key: makeSubscription(server, topic) };
 }
 
-// 界面上的频道名：ntfy.sh 的只显示频道名；其它服务器的悬停提示里带上服务器，方便区分同名频道
-function topicName(key) {
-  return parseSubscription(key).topic;
-}
-
-function topicFullName(key) {
-  const { server, topic } = parseSubscription(key);
-  return server === DEFAULT_SERVER ? topic : `${serverLabel(server)}/${topic}`;
-}
-
 applyI18n();
 
 const form = document.getElementById("add-form");
@@ -109,63 +99,6 @@ const MESSAGE_LIST_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 
   <line x1="3" y1="12" x2="3.01" y2="12"></line>
   <line x1="3" y1="18" x2="3.01" y2="18"></line>
 </svg>`;
-
-const ATTACH_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
-</svg>`;
-
-// ntfy 官方那套优先级图标的简化版：5/4 红色向上箭头(3/2个)，3 蓝色等号，2/1 灰色向下箭头(2/3个)
-const PRIORITY_ICONS = {
-  5: {
-    color: "#d9534f",
-    label: browser.i18n.getMessage("prioUrgent"),
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-      <polyline points="7 10 12 5 17 10"></polyline>
-      <polyline points="7 16 12 11 17 16"></polyline>
-      <polyline points="7 22 12 17 17 22"></polyline>
-    </svg>`
-  },
-  4: {
-    color: "#d9534f",
-    label: browser.i18n.getMessage("prioHigh"),
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-      <polyline points="7 12 12 7 17 12"></polyline>
-      <polyline points="7 18 12 13 17 18"></polyline>
-    </svg>`
-  },
-  3: {
-    color: "#2f80ed",
-    label: browser.i18n.getMessage("prioDefault"),
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
-      <line x1="5" y1="9" x2="19" y2="9"></line>
-      <line x1="5" y1="15" x2="19" y2="15"></line>
-    </svg>`
-  },
-  2: {
-    color: "#999",
-    label: browser.i18n.getMessage("prioLow"),
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-      <polyline points="7 7 12 12 17 7"></polyline>
-      <polyline points="7 13 12 18 17 13"></polyline>
-    </svg>`
-  },
-  1: {
-    color: "#999",
-    label: browser.i18n.getMessage("prioMin"),
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-      <polyline points="7 5 12 10 17 5"></polyline>
-      <polyline points="7 11 12 16 17 11"></polyline>
-      <polyline points="7 17 12 22 17 17"></polyline>
-    </svg>`
-  }
-};
-
-// 用 DOMParser 把内置的 SVG 图标字符串转成真实 DOM 节点，避免用 innerHTML 塞标记
-// （这些字符串都是硬编码的图标，不含任何用户/网络数据，只是商店审核的自动扫描器不认这个区别，一律不让用 innerHTML）
-function svgToElement(svgMarkup) {
-  const doc = new DOMParser().parseFromString(svgMarkup, "image/svg+xml");
-  return document.importNode(doc.documentElement, true);
-}
 
 function setView(view) {
   const showSettings = view === "settings";
@@ -227,6 +160,7 @@ function render(topics) {
       const remaining = current.filter((t) => t !== topic);
       // 这台服务器的最后一个频道也退订了，就把它的登录凭据一起删掉，不留明文密码在存储和以后的备份里
       const { server: removedServer } = parseSubscription(topic);
+      // 这个频道收到过的消息由后台监听到 topics 变化后一起删掉（messages 只由后台写，见 background.js）
       const update = { topics: remaining };
       if (!remaining.some((t) => parseSubscription(t).server === removedServer)) {
         const { serverAuth = {} } = await browser.storage.local.get({ serverAuth: {} });
@@ -557,187 +491,18 @@ function renderStatus(status) {
   statusEl.className = `status status-${status || "idle"}`;
 }
 
-// 状态灯的悬停提示：逐台列出服务器和它的连接状态。
-// ntfy.sh 固定排第一，私服按订阅先后（和设置页"服务器登录"列表同一顺序）
-const STATUS_LABEL_KEYS = {
-  idle: "statusIdle",
-  connecting: "statusConnecting",
-  open: "statusOpen",
-  error: "statusError"
-};
+const statusTooltip = setupStatusTooltip(statusEl, document.getElementById("status-tooltip"));
 
 function renderStatusTooltip() {
-  const ordered = [...new Set(currentTopics.map((t) => parseSubscription(t).server))];
-  const known = Object.keys(currentServerStatus);
-  // 刚订阅、后台还没发布状态的服务器也列出来（按未连接显示）；刚退订、后台还没断开的排在最后
-  const servers = [...ordered, ...known.filter((s) => !ordered.includes(s))]
-    .sort((a, b) => (a === DEFAULT_SERVER ? -1 : b === DEFAULT_SERVER ? 1 : 0));
-  const heading = document.createElement("div");
-  heading.className = "status-tooltip-title";
-  heading.textContent = browser.i18n.getMessage("statusTitle");
-  const rows = [heading];
-  if (servers.length === 0) {
-    const row = document.createElement("div");
-    row.textContent = browser.i18n.getMessage("statusIdle");
-    rows.push(row);
-  }
-  for (const server of servers) {
-    const status = currentServerStatus[server] || "idle";
-    const row = document.createElement("div");
-    row.className = "status-tooltip-row";
-    const dot = document.createElement("span");
-    dot.className = `status status-${status}`;
-    // 域名和状态分两栏：域名太长时只截断域名，状态文字始终完整显示在右侧
-    const name = document.createElement("span");
-    name.className = "status-tooltip-name";
-    name.textContent = server === DEFAULT_SERVER
-      ? browser.i18n.getMessage("publicServerLabel")
-      : serverLabel(server);
-    const state = document.createElement("span");
-    state.className = "status-tooltip-state";
-    state.textContent = browser.i18n.getMessage(STATUS_LABEL_KEYS[status] || "statusIdle");
-    row.append(dot, name, state);
-    rows.push(row);
-  }
-  statusTooltipEl.replaceChildren(...rows);
-  if (!statusTooltipEl.hidden) positionStatusTooltip();
+  statusTooltip.update(currentTopics, currentServerStatus);
 }
 
-// 自己画的悬停提示，不用原生 title：订阅后状态在 未连接/连接中/已连接 间变化、弹窗高度也在变，
-// Firefox 的原生提示在鼠标停着不动时会不出来（实测订阅第一个频道后立刻指向状态灯，等很久都不显示）。
-// 用 position: fixed，不撑大页面，不会引起弹窗尺寸变化
-const statusTooltipEl = document.getElementById("status-tooltip");
-const STATUS_TOOLTIP_DELAY_MS = 300;
-let statusTooltipTimer = null;
-
-function positionStatusTooltip() {
-  const dot = statusEl.getBoundingClientRect();
-  const margin = 8;
-  const width = statusTooltipEl.offsetWidth;
-  const left = Math.max(margin, Math.min(dot.right + margin - width, window.innerWidth - margin - width));
-  statusTooltipEl.style.left = `${left}px`;
-  statusTooltipEl.style.top = `${dot.bottom + 10}px`;
-}
-
-statusEl.addEventListener("mouseenter", () => {
-  clearTimeout(statusTooltipTimer);
-  statusTooltipTimer = setTimeout(() => {
-    statusTooltipEl.hidden = false;
-    positionStatusTooltip();
-  }, STATUS_TOOLTIP_DELAY_MS);
+// 未读消息要在列表里真正露出来过才算读过（以前是打开弹窗就全部清零）。
+// 设置页挡住时消息列表不显示，自然不会算读过
+const readTracker = createReadTracker({
+  root: messageListEl,
+  isActive: () => !mainView.classList.contains("hidden")
 });
-
-statusEl.addEventListener("mouseleave", () => {
-  clearTimeout(statusTooltipTimer);
-  statusTooltipEl.hidden = true;
-});
-
-function formatTime(ts) {
-  const d = new Date(ts);
-  const now = new Date();
-  const isToday =
-    d.getFullYear() === now.getFullYear() &&
-    d.getMonth() === now.getMonth() &&
-    d.getDate() === now.getDate();
-  const hm = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  return isToday ? hm : `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
-}
-
-const URL_RE = /(https?:\/\/[^\s<>"']+)/g;
-
-// 把文本里出现的 http(s) 链接转成可点击的 <a>，其余部分保持纯文本
-function linkify(text) {
-  const frag = document.createDocumentFragment();
-  let lastIndex = 0;
-  let match;
-
-  URL_RE.lastIndex = 0;
-  while ((match = URL_RE.exec(text)) !== null) {
-    if (match.index > lastIndex) {
-      frag.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
-    }
-
-    const a = document.createElement("a");
-    a.href = match[0];
-    a.textContent = match[0];
-    a.target = "_blank";
-    a.rel = "noopener noreferrer";
-    // 避免同时触发外层整行的 msg.click 跳转
-    a.addEventListener("click", (e) => e.stopPropagation());
-    frag.appendChild(a);
-
-    lastIndex = match.index + match[0].length;
-  }
-
-  if (lastIndex < text.length) {
-    frag.appendChild(document.createTextNode(text.slice(lastIndex)));
-  }
-  return frag;
-}
-
-function flashButton(btn, text) {
-  const original = btn.textContent;
-  btn.disabled = true;
-  btn.textContent = text;
-  setTimeout(() => {
-    btn.disabled = false;
-    btn.textContent = original;
-  }, 1200);
-}
-
-// 弹窗这种非常规焦点场景下 navigator.clipboard 有时会失败，退回传统的 execCommand 方案
-function copyText(text) {
-  try {
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    ta.style.position = "fixed";
-    ta.style.opacity = "0";
-    document.body.appendChild(ta);
-    ta.focus();
-    ta.select();
-    const ok = document.execCommand("copy");
-    document.body.removeChild(ta);
-    if (!ok) console.error("[ntfy] execCommand(copy) 返回 false");
-    return ok;
-  } catch (e) {
-    console.error("[ntfy] execCommand(copy) 抛出异常", e);
-    return false;
-  }
-}
-
-// 只支持 view/http/copy 三种动作，broadcast(安卓系统广播)在 background.js 里已经过滤掉了
-async function runMessageAction(action, btn) {
-  try {
-    if (action.action === "view" && action.url) {
-      await browser.tabs.create({ url: action.url });
-      return;
-    }
-    if (action.action === "http" && action.url) {
-      // 目标地址可能不是 ntfy.sh，用 no-cors 避免因为没有对应 host 权限 / 对方没设 CORS 头而报错
-      // （反正是"发了就算"的操作按钮，不需要读响应内容）
-      await fetch(action.url, {
-        method: action.method || "POST",
-        headers: action.headers || undefined,
-        body: action.body || undefined,
-        mode: "no-cors"
-      });
-      flashButton(btn, browser.i18n.getMessage("actionSent"));
-      return;
-    }
-    if (action.action === "copy") {
-      try {
-        await navigator.clipboard.writeText(action.value || "");
-        flashButton(btn, browser.i18n.getMessage("actionCopied"));
-      } catch (e) {
-        const ok = copyText(action.value || "");
-        flashButton(btn, browser.i18n.getMessage(ok ? "actionCopied" : "actionFailed"));
-      }
-      return;
-    }
-  } catch (e) {
-    flashButton(btn, browser.i18n.getMessage("actionFailed"));
-  }
-}
 
 function renderMessages(allMessages) {
   currentMessages = allMessages;
@@ -745,146 +510,17 @@ function renderMessages(allMessages) {
     ? allMessages
     : allMessages.filter((m) => m.topic === activeTopicFilter);
 
-  messageListEl.replaceChildren();
   messageEmptyHint.style.display = messages.length === 0 ? "block" : "none";
+  // 筛选中时"清除全部"只清当前频道，按钮文字跟着变，免得误删其他频道的消息。
+  // 列表一变（来了新消息、换了筛选），待确认的"确认清除 N 条"也作废，条数已经不对了
+  disarmClear();
+  readTracker.reset();
+  messageListEl.replaceChildren(...messages.map((msg) => {
+    const li = renderMessageItem(msg);
+    readTracker.observe(li);
+    return li;
+  }));
   scheduleFitListHeight();
-  // 筛选中时"清除全部"只清当前频道，按钮文字跟着变，免得误删其他频道的消息
-  clearMessagesBtn.textContent = browser.i18n.getMessage(
-    activeTopicFilter === null ? "clearAllButton" : "clearChannelButton"
-  );
-
-  for (const msg of messages) {
-    const li = document.createElement("li");
-
-    const top = document.createElement("div");
-    top.className = "msg-top";
-    const topicSpan = document.createElement("a");
-    topicSpan.className = "topic-link msg-topic";
-    topicSpan.href = topicPageUrl(msg.topic);
-    topicSpan.target = "_blank";
-    topicSpan.rel = "noopener noreferrer";
-    topicSpan.textContent = topicName(msg.topic);
-    topicSpan.title = topicFullName(msg.topic);
-    topicSpan.addEventListener("click", (e) => e.stopPropagation());
-
-    const left = document.createElement("span");
-    left.className = "msg-left";
-    if (msg.priority && PRIORITY_ICONS[msg.priority]) {
-      const p = PRIORITY_ICONS[msg.priority];
-      const prioIcon = document.createElement("span");
-      prioIcon.className = "msg-priority";
-      prioIcon.style.color = p.color;
-      prioIcon.title = browser.i18n.getMessage("priorityTooltip", [p.label]);
-      prioIcon.appendChild(svgToElement(p.svg));
-      left.appendChild(prioIcon);
-    }
-    if (msg.icon) {
-      const iconImg = document.createElement("img");
-      iconImg.className = "msg-icon";
-      iconImg.src = msg.icon;
-      iconImg.alt = "";
-      left.appendChild(iconImg);
-    }
-    left.appendChild(topicSpan);
-
-    const right = document.createElement("span");
-    right.className = "msg-right";
-
-    if (msg.hasAttachment) {
-      const attachIcon = document.createElement("span");
-      attachIcon.className = "msg-attach";
-      attachIcon.title = browser.i18n.getMessage("hasAttachmentTitle");
-      attachIcon.appendChild(svgToElement(ATTACH_ICON));
-      right.appendChild(attachIcon);
-    }
-
-    const timeSpan = document.createElement("span");
-    timeSpan.textContent = formatTime(msg.time);
-    right.appendChild(timeSpan);
-
-    const delBtn = document.createElement("button");
-    delBtn.className = "msg-delete";
-    delBtn.textContent = "×";
-    delBtn.title = browser.i18n.getMessage("deleteButtonTitle");
-    delBtn.addEventListener("click", async (e) => {
-      e.stopPropagation();
-      const { messages: current = [] } = await browser.storage.local.get({ messages: [] });
-      await browser.storage.local.set({
-        messages: current.filter((m) => m.id !== msg.id)
-      });
-    });
-    right.appendChild(delBtn);
-
-    top.appendChild(left);
-    top.appendChild(right);
-    li.appendChild(top);
-
-    // 命中 emoji 短码表的标签转成 emoji 前缀（跟 ntfy 官方客户端一致），没命中的当纯文本小标签展示
-    const tags = msg.tags || [];
-    const emojiPrefix = tags
-      .map((t) => EMOJI_MAP[t])
-      .filter(Boolean)
-      .join("");
-    const plainTags = tags.filter((t) => !EMOJI_MAP[t]);
-
-    if (msg.title) {
-      const title = document.createElement("div");
-      title.className = "msg-title";
-      title.textContent = emojiPrefix ? `${emojiPrefix} ${msg.title}` : msg.title;
-      li.appendChild(title);
-    }
-
-    const body = document.createElement("div");
-    body.className = "msg-body";
-    // 没有标题时，emoji 前缀直接接在正文前面（跟 ntfy 官方客户端一致），不单独起一行
-    if (!msg.title && emojiPrefix) {
-      body.appendChild(document.createTextNode(`${emojiPrefix} `));
-    }
-    body.appendChild(linkify(msg.message));
-    li.appendChild(body);
-
-    if (plainTags.length > 0) {
-      const tagsRow = document.createElement("div");
-      tagsRow.className = "msg-tags";
-      for (const tag of plainTags) {
-        const chip = document.createElement("span");
-        chip.className = "msg-tag-text";
-        chip.textContent = tag;
-        tagsRow.appendChild(chip);
-      }
-      li.appendChild(tagsRow);
-    }
-
-    if (msg.actions && msg.actions.length > 0) {
-      const actionsRow = document.createElement("div");
-      actionsRow.className = "msg-actions";
-      for (const action of msg.actions) {
-        const btn = document.createElement("button");
-        btn.className = "msg-action-btn";
-        btn.textContent = action.label || action.action;
-        btn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          runMessageAction(action, btn);
-        });
-        actionsRow.appendChild(btn);
-      }
-      li.appendChild(actionsRow);
-    }
-
-    // 优先用消息自带的 click 跳转；没有的话如果带附件，点击整行去 ntfy 频道页看附件
-    const fallbackUrl = msg.hasAttachment
-      ? topicPageUrl(msg.topic)
-      : null;
-    const clickUrl = msg.click || fallbackUrl;
-    if (clickUrl) {
-      li.classList.add("clickable");
-      li.addEventListener("click", () => {
-        browser.tabs.create({ url: clickUrl });
-      });
-    }
-
-    messageListEl.appendChild(li);
-  }
   updateChipTruncation();
 }
 
@@ -963,27 +599,47 @@ soundLevelInput.addEventListener("change", () => {
   browser.storage.local.set({ muteThreshold: level.value });
 });
 
-clearMessagesBtn.addEventListener("click", async () => {
-  if (activeTopicFilter === null) {
-    await browser.storage.local.set({ messages: [] });
+// 确认规则和看板一致：清一个频道（筛选中）直接清；清除全部要确认。
+// Firefox 的工具栏弹窗里 confirm() 会被拦下来弹不出，所以就地确认：
+// 第一次点，按钮变成红色的"确认清除 N 条"，旁边出现"取消"；再点一次才清，点取消或几秒不动就恢复原样
+const CLEAR_CONFIRM_MS = 5000;
+const clearCancelBtn = document.getElementById("clear-cancel");
+let clearArmTimer = null;
+
+function disarmClear() {
+  clearTimeout(clearArmTimer);
+  clearArmTimer = null;
+  clearCancelBtn.hidden = true;
+  clearMessagesBtn.classList.remove("danger");
+  clearMessagesBtn.textContent = browser.i18n.getMessage(
+    activeTopicFilter === null ? "clearAllButton" : "clearChannelButton"
+  );
+}
+
+clearMessagesBtn.addEventListener("click", () => {
+  if (activeTopicFilter !== null) {
+    deleteMessages({ topics: [activeTopicFilter] });
     return;
   }
-  const { messages = [] } = await browser.storage.local.get({ messages: [] });
-  await browser.storage.local.set({
-    messages: messages.filter((m) => m.topic !== activeTopicFilter)
-  });
+  if (clearArmTimer) {
+    disarmClear();
+    deleteMessages({ all: true });
+    return;
+  }
+  if (currentMessages.length === 0) return;
+  clearMessagesBtn.classList.add("danger");
+  clearMessagesBtn.textContent = browser.i18n.getMessage("clearConfirmButton", [String(currentMessages.length)]);
+  clearCancelBtn.hidden = false;
+  clearArmTimer = setTimeout(disarmClear, CLEAR_CONFIRM_MS);
 });
 
+clearCancelBtn.addEventListener("click", disarmClear);
+
+// 条数调小时超出的旧消息由后台截掉（监听 historyLimit 变化，messages 只由后台写）
 async function commitHistoryLimit(limit) {
   historyLimitInput.value = limit;
   historyLimitValueInput.value = limit;
-
-  const { messages = [] } = await browser.storage.local.get({ messages: [] });
-  const update = { historyLimit: limit };
-  if (messages.length > limit) {
-    update.messages = messages.slice(0, limit);
-  }
-  await browser.storage.local.set(update);
+  await browser.storage.local.set({ historyLimit: limit });
 }
 
 // 拖动滑块时实时同步数字框，松手（change）再落盘，避免拖动过程中疯狂写存储
@@ -1077,6 +733,8 @@ browser.storage.onChanged.addListener((changes, area) => {
   if (changes.topics) render(changes.topics.newValue || []);
   if (changes.status) renderStatus(changes.status.newValue);
   if (changes.serverStatus) renderServerStatus(changes.serverStatus.newValue);
+  // 新消息到达时 messages 和 unreadIds 在同一次写入里变：先更新未读，渲染时才知道哪些要高亮
+  if (changes.unreadIds) readTracker.setUnread(changes.unreadIds.newValue || []);
   if (changes.messages) renderMessages(changes.messages.newValue || []);
 });
 
@@ -1086,6 +744,7 @@ browser.storage.onChanged.addListener((changes, area) => {
     status,
     serverStatus,
     messages,
+    unreadIds,
     systemNotifyEnabled,
     muteThreshold,
     historyLimit,
@@ -1095,6 +754,7 @@ browser.storage.onChanged.addListener((changes, area) => {
     status: "idle",
     serverStatus: {},
     messages: [],
+    unreadIds: [],
     systemNotifyEnabled: true,
     muteThreshold: DEFAULT_MUTE_THRESHOLD,
     historyLimit: DEFAULT_HISTORY_LIMIT,
@@ -1106,6 +766,7 @@ browser.storage.onChanged.addListener((changes, area) => {
   listHeightInput.value = messageListHeight;
   render(topics);
   renderStatus(status);
+  readTracker.setUnread(unreadIds);
   renderMessages(messages);
   systemNotifyToggle.checked = systemNotifyEnabled;
   soundLevelInput.value = soundLevelIndex(muteThreshold);
@@ -1115,13 +776,32 @@ browser.storage.onChanged.addListener((changes, area) => {
 
   // 一个频道都没订阅时，直接打开设置页方便新用户找到订阅入口
   setView(topics.length === 0 ? "settings" : "main");
-
-  // 打开弹窗即视为已读，清零角标
-  await browser.storage.local.set({ unreadCount: 0 });
 })();
 
 // 备份与恢复放在独立标签页里做：Firefox 弹窗一打开文件选择框就会关闭，选好的文件收不到
 document.getElementById("open-backup").addEventListener("click", () => {
   browser.tabs.create({ url: browser.runtime.getURL("backup.html") });
+  window.close();
+});
+
+// 在标签页里打开消息看板。已经开着的话切过去，不重复开：
+// extension.getViews 能拿到本插件自己打开的页面（不需要 tabs 权限），让那个页面自己把自己调到前台
+const BOARD_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+  <polyline points="15 3 21 3 21 9"></polyline>
+  <line x1="10" y1="14" x2="21" y2="3"></line>
+</svg>`;
+
+const openBoardBtn = document.getElementById("open-board");
+openBoardBtn.appendChild(svgToElement(BOARD_ICON));
+openBoardBtn.addEventListener("click", async () => {
+  const board = browser.extension.getViews({ type: "tab" })
+    .find((view) => view.location.pathname === "/board.html" && typeof view.focusBoard === "function");
+  if (board) {
+    // 在看板页面自己的上下文里执行，弹窗关掉也不影响它跑完
+    board.focusBoard();
+  } else {
+    await browser.tabs.create({ url: browser.runtime.getURL("board.html") });
+  }
   window.close();
 });

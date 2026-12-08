@@ -9,6 +9,8 @@
 - [消息处理管线](#消息处理管线)
 - [存储结构](#存储结构)
 - [弹窗界面](#弹窗界面)
+- [消息看板](#消息看板)
+- [未读与已读](#未读与已读)
 - [备份与恢复](#备份与恢复)
 - [多语言（i18n）](#多语言i18n)
 - [图标与 SVG 渲染](#图标与-svg-渲染)
@@ -26,6 +28,9 @@
 manifest.json     # Manifest V2 描述文件
 background.js     # 常驻后台：按服务器分组的 SSE 连接、去重、通知、提示音、消息持久化
 popup.html/js/css # 弹窗界面：主视图(消息列表) + 设置视图
+board.html/js/css # 消息看板（独立标签页）：左栏频道列表 + 右栏消息流
+ui-common.js      # 弹窗和看板共用的界面渲染：消息卡片、优先级图标、链接识别、操作按钮、状态灯提示
+common.css        # 弹窗和看板共用的样式：状态灯、消息卡片
 backup.html/js/css # 备份与恢复页（独立标签页）
 shared.js         # 后台、弹窗、备份页共用的常量、订阅标识解析、校验、i18n 填充
 emoji-map.js      # Tags 短码 -> emoji 字符对照表，独立静态数据文件
@@ -72,7 +77,7 @@ ntfy 官方提供 `/{topic}/sse` 端点，专门为这种场景设计。浏览�
 
 - **订阅标识**：`topics` 和消息记录的 `topic` 字段里，ntfy.sh 的频道只存频道名（和旧版本数据、旧备份兼容），其它服务器存完整地址 `https://host[:端口][/路径前缀]/频道名`。`shared.js` 的 `parseSubscription()` 按最后一个 `/` 拆成服务器和频道名，`makeSubscription()` 反过来拼，`normalizeServer()` 统一服务器写法（只认 http/https，去掉末尾斜杠，`http://ntfy.sh` 归到默认服务器）。订阅输入框直接粘贴频道链接即可，没写协议按 https。链接末尾的接口路径（`/json`、`/sse` 等，从文档或 curl 命令复制来的常见写法）先去掉；ntfy.sh（含 `www.ntfy.sh`）的链接取第一段作频道名，其它服务器取最后一段、前面的算路径前缀；没写协议且主机名不含点的（如误输入的 `foo/bar`）判为无效链接，局域网主机名要写全 `http://`
 - **登录**：`EventSource` 没法加请求头，用 ntfy 的 `?auth=` 查询参数：值是完整 `Authorization` 头（`Basic base64(用户名:密码)` 或 `Bearer tk_…`）再做一次 base64url 编码、去掉补位 `=`（服务端用 RawURLEncoding 解码，普通 base64 里的 `+` `/` 会解不出来）。设置页每台私服平时只占一行摘要：状态点、域名（过长时末尾渐隐截断，完整地址见悬停提示）、右侧当前登录方式（用户名 / 访问令牌 / 不登录）。摘要本身就是修改入口（铅笔图标 + 悬停底色，不另放修改按钮），点开进入编辑：域名右侧下拉框选登录方式，下面是输入框和"登录/取消"按钮。打字不保存，点登录或回车才写入存储并触发重连——以前失焦即保存时，填完用户名切到密码框就会先拿空密码连一次。刚订阅、还没设置过登录的私服直接进入编辑状态。连接失败时摘要下方提示"请检查登录信息"（拿不到状态码，只能笼统提示）。登录方式明确选：不登录 / 用户名和密码 / 访问令牌，不靠输入内容猜格式。凭据以对象明文存在 `serverAuth`（`{type:"basic",username,password}` 或 `{type:"token",token}`，统一经 `shared.js` 的 `normalizeCredential()` 校验），只有本机能读；URL 里的 `auth` 参数会出现在服务器访问日志里，这是 ntfy 这个机制本身的代价
-- **退订清理**：某台服务器的最后一个频道被退订时，连同它的登录凭据一起删掉，不把明文密码留在存储和以后的备份里
+- **退订清理**：退订时这个频道收到过的消息一起删掉（和删订阅在同一次 `storage.local.set` 里）。旧版本退订时不删消息，后台启动时（`dropUnsubscribedMessages()`，在连上服务器之前，不会和新消息的写入互相覆盖）把不属于任何订阅的消息清一遍。某台服务器的最后一个频道被退订时，连同它的登录凭据一起删掉，不把明文密码留在存储和以后的备份里
 - **不需要额外的 host 权限**：manifest 只声明了 `https://ntfy.sh/*`。私服的 SSE 请求是普通跨域请求，`EventSource` 不带自定义头，不触发预检；ntfy 默认对所有响应（包括 401/403）返回 `Access-Control-Allow-Origin: *`，所以不用 `permissions.request()` 动态申请权限（那个在弹窗里调用时 Firefox 会先把弹窗关掉，体验很差）。前提是反向代理不要吞掉这个头
 - **认证失败**：401/403 时 `EventSource` 会直接放弃重连，进入 error，由 watchdog 每 10 秒重试；`EventSource` 拿不到状态码，界面上只能显示红点，没法区分"密码错"和"连不上"
 
@@ -97,7 +102,7 @@ EventSource.onmessage
     → isDuplicate(id) 去重
     → showNotification()   系统桌面通知，读 systemNotifyEnabled 开关
     → maybePlayDing()      Web Audio 现场合成提示音，读 muteThreshold 阈值
-    → recordMessage()      写入 storage.local.messages，按 historyLimit 裁剪，更新角标
+    → recordMessage()      写入 storage.local.messages，按 historyLimit 裁剪，记入未读（unreadIds），更新角标
 ```
 
 三个副作用互相独立，各自读各自需要的设置项，互不依赖。
@@ -121,10 +126,10 @@ EventSource.onmessage
 | `serverStatus` | `object` | 每台服务器的连接状态：服务器地址 → `idle`/`connecting`/`open`/`error` |
 | `messages` | `object[]` | 消息历史，最新的在前，长度受 `historyLimit` 限制 |
 | `status` | `string` | 所有连接汇总后的状态：`idle`/`connecting`/`open`/`error` |
-| `unreadCount` | `number` | 未读数，弹窗打开时清零 |
+| `unreadIds` | `string[]` | 未读消息的 id，最新的在前；工具栏角标显示它的条数。只由后台写，见"未读与已读"。旧版本存的是未读条数 `unreadCount`，后台启动时换算成最前面那几条消息的 id 后删掉 |
 | `systemNotifyEnabled` | `boolean` | 系统通知开关，默认 `true` |
 | `muteThreshold` | `string` | 提示音范围，优先级 ≤ N 的消息不响，默认 `"1"` |
-| `historyLimit` | `number` | 消息历史保留条数，默认 `20`，范围 1~100 |
+| `historyLimit` | `number` | 消息历史保留条数（所有频道合计），默认 `20`，范围 1~500。上限原本是 100，为消息看板放宽：网页里能看得下更多历史，一个频道刷屏时其它频道的消息也不至于很快被挤掉 |
 | `messageListHeight` | `number` | 消息列表最大高度（px），默认 `240`，范围 160~440；实际高度还会按弹窗 600px 上限自动收缩（`fitListHeight`）。设置页的订阅列表不单独滚动，超高时设置页整体在弹窗内滚动：早先是列表先自己滚、压到最小再改整页滚，多订阅一个频道滚动方式就跳变，所以统一成一种 |
 
 `messages` 数组里每条消息的结构：
@@ -150,7 +155,41 @@ EventSource.onmessage
 `popup.js` 里几个不直观的实现细节：
 - 历史消息条数控件是"滑块 + 数字输入框"双向绑定，拖动时只更新数字框显示（`input` 事件），松手才真正落盘（`change` 事件），避免拖动过程中疯狂写 `storage.local`
 - 消息列表/频道列表最后一项手动去掉 `border-bottom`，否则会跟下面的 `<hr>` 分隔线叠在一起显得像两条线
+- "清除全部"要确认（筛选到某个频道时的"清除此频道"不用，和看板的规则一致）。Firefox 的工具栏弹窗里 `confirm()` 会被拦下来弹不出，所以就地确认：第一次点，按钮变成红色的"确认清除 N 条"，左边出现"取消"；再点一次才清，点取消或 5 秒不动就恢复原样；列表一变（来了新消息、换了筛选）待确认状态也作废，条数已经不对了
 - 复制文本按钮先尝试 `navigator.clipboard.writeText()`，失败了再退回 `document.execCommand("copy")` 的 textarea 方案——弹窗这种非常规焦点场景下 `navigator.clipboard` 有时会因为"文档未获得焦点"失败
+
+## 消息看板
+
+弹窗标题栏设置按钮左边的外跳图标，在标签页里打开 `board.html`，用整页显示消息，适合订阅了很多频道、或者想把消息一直挂在副屏上看的情况。订阅、登录等设置仍然只在弹窗里做，看板只负责看。
+
+- **布局**：左栏频道列表（"全部频道" + 订阅的频道，按订阅顺序；私服频道名下方小字标服务器，和弹窗一致），右栏是选中频道的消息流（选"全部频道"时卡片上显示频道名，选具体频道时不重复显示）。消息流顶部有搜索框，按标题、正文、标签过滤（不区分大小写；不搜频道名，频道在左栏选，搜频道名会把整个频道的消息都搜出来），切换频道时保留。普通点击单选；⌘ 点击（Windows/Linux 上 Ctrl 点击，两个键都认，Mac 上 Ctrl 点击是右键菜单）把频道加入或移出选择，可以同时看几个频道，标题栏显示"alerts · home"和"2 个频道"，清除按钮变成"清除所选频道"；左栏底部有一行提示告诉用户这个操作（弹窗不支持多选，只有看板有）。选择只存在页面内存里，刷新回到"全部频道"；选中的频道在弹窗里被退订时从选择里去掉
+- **为什么不是分栏**：最早做过每个频道一栏的看板（kanban）布局，频道一多就要横向滚动、每栏又窄，空栏占掉大半屏幕。那种布局适合少数几列、卡片在列之间流转的场景（工单状态），不适合一堆互相独立的频道
+- **连接失败提示**：频道所在的服务器连接失败（`serverStatus` 为 `error`）时，左栏这个频道右侧显示一个红点，悬停提示"连接失败"（私服是"连接失败，请检查登录信息"，和弹窗设置页一致）。同一服务器的频道共用一条连接，会一起变红。正常连接时不显示，免得满列表绿点；整体状态仍看标题栏的状态灯
+- **数据流**：和弹窗一样读 `storage.local`、监听 `storage.onChanged` 实时刷新；只有读过了哪些消息要发 `markRead` 给后台（见"未读与已读"），其它都不跟后台互发消息。消息变化时整体重建列表，消息流的滚动位置保留；切换频道、改搜索词时回到顶部
+- **不重复开标签页**：弹窗里点按钮时先用 `browser.extension.getViews({ type: "tab" })` 找已经打开的看板，找到就调用它的 `window.focusBoard()`，由看板页自己 `tabs.getCurrent()` + `tabs.update({active})` + `windows.update({focused})` 切到前台。这样不需要 `tabs` 权限（按 URL 查标签页要这个权限）。函数在看板页的上下文里执行，弹窗随即关闭也不影响它跑完
+- **前台 / 后台判断**：用 `document.visibilityState`。切到别的标签页或窗口最小化时变成 `hidden`，这期间不会有任何消息被算作读过（看板在后台标签页时 `IntersectionObserver` 照样会报告"可见"，所以要单独判断）；切回来（`visibilitychange`）再把已经露在屏幕上的结算掉。窗口没有焦点但看板页仍然可见（比如挂在副屏上）也算在看
+- **未读**：和弹窗、工具栏角标是同一份 `unreadIds`，规则见下面"未读与已读"一节。看板左栏每个频道和"全部频道"旁的红色数字是各自的未读条数，标签页标题（`(3) ntfy 叮`）显示总数。只有真正滚进消息流可视区域的才算读过：没选中的频道、搜索过滤掉的、还在下面没滚到的都不算
+- **消息卡片**：和弹窗共用 `ui-common.js` 的 `renderMessageItem()`，功能一致（优先级、图标、emoji 标签、链接、附件、操作按钮、点击跳转、单条删除）。字号、间距在 `board.css` 里放大，删除按钮只在鼠标悬停时显示，免得满屏的 ×。只选了一个频道时不显示频道名，如果消息也没有优先级图标、自定义图标，顶部那行左边就什么都没有，只剩右边的时间，看上去像多了一个空行；只在这种情况下把标题（没有标题就是正文）挪进顶部那行，和时间排成一行（`.msg-top-inline`），时间对齐第一行文字。有优先级等图标时顶部那行照旧单独一行
+- **清除**：按钮文字随范围变（清除此频道 / 清除所选频道 / 清除全部 / 清除搜索结果），搜索中只清搜到的那些（被过滤掉、没看到的不动）。确认规则和弹窗一致：一次只清一个频道的不确认，范围一眼就清楚，也最常用；跨频道的（清除全部、清除所选频道、清除搜索结果）都 `confirm()` 确认，写明条数。删除都交给后台执行，见"未读与已读"。按钮的几种文字长短不一，直接换文字会让按钮变宽变窄、左边的搜索框跟着跳，所以几种文字叠放在同一个网格格子里只显示当前那种，按钮宽度固定为最长的那种。删除都交给后台执行，见"未读与已读"
+- **搜索框**：有关键词时右侧出现 × 按钮，点它清掉关键词、焦点留在搜索框；Esc 也能清。用 `type="text"` 而不是 `search`：Firefox 不给 search 输入框画清除按钮，各浏览器样式也不一致，统一自己画
+
+## 未读与已读
+
+未读按条记录在 `unreadIds`，工具栏角标显示条数。原则是消息**真正出现过**才算读过：
+
+- **怎么算出现过**：弹窗和看板共用 `ui-common.js` 的 `createReadTracker()`，用 `IntersectionObserver` 观察消息列表的滚动容器，条目露出足够多（短的整条可见，长的至少露出 40px）就算读过。弹窗里被频道筛选掉的、设置页挡住的、列表下面没滚到的都不算；看板的规则见"消息看板"一节
+- **高亮**：未读条目底色高亮（`.msg-item.fresh`，在 `common.css`），读过后再保留 4 秒淡出，方便看出刚才哪些是新的
+- **`messages` 和 `unreadIds` 都只由后台写**：新消息写入、标记已读、删除/清除、退订后的清理、历史条数调小后的截断，都要读改写这两个字段。页面直接读改写的话会和新消息的写入互相覆盖（新消息丢失，或刚删的又冒回来），所以：
+  - 读过：`runtime.sendMessage({ type: "markRead", ids })`
+  - 删除和清除（单条删除、清除频道、清除全部、看板的清除所选/搜索结果）：`ui-common.js` 的 `deleteMessages()` 发 `{ type: "deleteMessages", ids | topics | all }`
+  - 退订：弹窗只改 `topics`，后台监听到 `topics` 变化后删掉已退订频道的消息（`dropUnsubscribedMessages()`，启动时也清一遍旧版本留下的）
+  - 历史条数：弹窗设置页、恢复备份只写 `historyLimit`，后台监听到变化后截掉超出的（`applyHistoryLimit()`）
+  - 这些操作在后台都排在 `serial()` 这一条队列里依次执行，每次执行时重新读当前的消息列表；`unreadIds` 在后台内存里有一份权威副本。消息和未读总在同一次 `storage.local.set` 里写，页面收到的 `onChanged` 两者是一致的
+  - 早先有一版"删消息后清理未读"是拿 `onChanged` 里的消息快照去对照，排队期间又写入的新消息会被误删出未读（实测连续来几条消息时就会发生），所以一律执行时再读
+- **立即发送**：读过就立刻发 `markRead`，不攒批。弹窗随时会被关掉，页面卸载时再发的消息不一定送得到
+- **吸顶遮挡**：看板消息流的标题栏是 `position: sticky`，条目滚到它后面时仍然完整处在滚动容器里，可见比例不变，`IntersectionObserver` 不会再通知，在回调里扣高度是扣不到的。所以用负的 `rootMargin` 把标题栏挡住的高度从观察区域顶部扣掉（`topInset`）。吸顶的参照是滚动容器的内容区，标题栏 `top` 是负的内边距，吸顶时正好贴着容器顶边，挡住的高度 = 自身高度 + `top` + 容器上内边距；窗口尺寸变化时重算，变了就重建观察器
+- **已读条目也观察**：每个渲染出的条目都挂到观察器上，不只是当时未读的，之后它变成未读（比如别处的未读记录晚一步同步过来）也能知道露没露出来。只有读过几条（`unreadIds` 变了、`messages` 没变）时看板不重建消息流，只刷新左栏数字、标题和高亮，否则正在拖选的文字、按钮上"已复制"之类的提示会被清掉
+- **早先的做法**：打开弹窗就把未读数整个清零，哪怕新消息在列表下面根本没露出来；加了看板后又出现过看板左栏还标着未读、工具栏角标却已被清零的情况。改成按条记录、真正出现过才算读过，两处的未读就是同一份
 
 ## 备份与恢复
 
@@ -158,7 +197,7 @@ EventSource.onmessage
 
 - **导出**：把 `topics`、`systemNotifyEnabled`、`muteThreshold`、`historyLimit`、`messageListHeight`、`serverAuth` 写成 JSON，用 Blob + `<a download>` 下载，文件名 `ntfy-ding-backup-YYYYMMDD-HHMM.json`。不需要 `downloads` 权限。**不含消息记录**：消息本来就是临时的，ntfy.sh 也只缓存 12 小时
 - **格式**：`{ app: "receive-from-ntfy", version: 1, exportedAt, data: {...} }`。字段有不兼容变化时 `BACKUP_VERSION` 加一；恢复时遇到比自己新的版本直接拒绝，避免旧插件误读
-- **恢复**：频道**追加**到当前订阅（已有的保留、不重复），设置被备份里的值覆盖。选追加而不是替换：恢复时不会误删现有订阅，在新设备上恢复时效果和替换一样。备份文件可能被手动改过，每项都单独校验（订阅标识走 `canonicalSubscription()`，数值走 `clamp*`，`muteThreshold` 必须在合法值里），不合法的跳过。`historyLimit` 变小时同步截掉多出的消息，和设置页行为一致。`serverAuth` 按服务器合并：备份里有的覆盖当前的，备份里没有的服务器保留。写入 `topics` 会触发后台 `storage.onChanged` 自动重连
+- **恢复**：频道**追加**到当前订阅（已有的保留、不重复），设置被备份里的值覆盖。选追加而不是替换：恢复时不会误删现有订阅，在新设备上恢复时效果和替换一样。备份文件可能被手动改过，每项都单独校验（订阅标识走 `canonicalSubscription()`，数值走 `clamp*`，`muteThreshold` 必须在合法值里），不合法的跳过。`historyLimit` 变小时多出的消息由后台截掉（监听 `historyLimit` 变化），和设置页行为一致。`serverAuth` 按服务器合并：备份里有的覆盖当前的，备份里没有的服务器保留。写入 `topics` 会触发后台 `storage.onChanged` 自动重连
 
 ## 多语言（i18n）
 
@@ -166,7 +205,7 @@ EventSource.onmessage
 
 **注意**：改了 Firefox 的界面语言后，插件不会立刻跟着变——需要重新载入插件（开发模式）或重启 Firefox（正式安装），因为语言协商是在插件/扩展上下文加载那一刻确定的，不会热更新。Firefox 自己的菜单文字是用 Fluent 实时热切换的，跟 WebExtension 的 `browser.i18n` 是两套不同的机制。
 
-**HTML 里怎么应用翻译**：WebExtension 的 `__MSG_x__` 占位符替换只在 `manifest.json` 里生效，普通 HTML 文件里的文字不会被自动替换。`popup.html` 里需要翻译的元素上打了 `data-i18n`（文字内容）/ `data-i18n-placeholder`（输入框提示）/ `data-i18n-title`（title 属性）自定义属性，`popup.js` 里的 `applyI18n()` 函数在脚本加载时遍历这些属性，用 `browser.i18n.getMessage()` 把对应文案填进去。JS 里动态生成的文案（错误提示、按钮反馈文字等）直接调用 `browser.i18n.getMessage()`，没有走 DOM 属性这套机制。
+**HTML 里怎么应用翻译**：WebExtension 的 `__MSG_x__` 占位符替换只在 `manifest.json` 里生效，普通 HTML 文件里的文字不会被自动替换。`popup.html`、`board.html` 里需要翻译的元素上打了 `data-i18n`（文字内容）/ `data-i18n-placeholder`（输入框提示）/ `data-i18n-title`（title 属性）自定义属性，`shared.js` 里的 `applyI18n()` 函数在脚本加载时遍历这些属性，用 `browser.i18n.getMessage()` 把对应文案填进去。JS 里动态生成的文案（错误提示、按钮反馈文字等）直接调用 `browser.i18n.getMessage()`，没有走 DOM 属性这套机制。
 
 `priorityTooltip` 这个词条用了占位符（`$LEVEL$`），对应 WebExtension messages.json 的 `placeholders` 语法：
 
@@ -197,9 +236,9 @@ EventSource.onmessage
 
 ntfy 的 `Tags` 字段（JSON 里是 `tags: string[]`）是纯字符串数组，服务端不做任何转换。是否显示成 emoji完全是客户端自己的事——命中"短码表"（比如 `warning` → ⚠️）就转成 emoji，命不中就原样当文字标签展示。
 
-这份短码表（`emoji-map.js`，1913 个词条）是用一次性 Python 脚本从 [github/gemoji](https://github.com/github/gemoji) 的 `emoji.json` 生成的：遍历每个 emoji 条目的所有 `aliases`，把每个别名映射到对应的 emoji 字符，取第一个出现的映射（无重复冲突）。生成后就是一份静态数据，`popup.html` 用单独的 `<script src="emoji-map.js">` 加载（只在弹窗打开时才解析，后台页不加载这个文件）。
+这份短码表（`emoji-map.js`，1913 个词条）是用一次性 Python 脚本从 [github/gemoji](https://github.com/github/gemoji) 的 `emoji.json` 生成的：遍历每个 emoji 条目的所有 `aliases`，把每个别名映射到对应的 emoji 字符，取第一个出现的映射（无重复冲突）。生成后就是一份静态数据，`popup.html` 和 `board.html` 用单独的 `<script src="emoji-map.js">` 加载（只在弹窗或看板打开时才解析，后台页不加载这个文件）。
 
-标签渲染逻辑（`popup.js` 的 `renderMessages()`）：命中短码表的 emoji 拼成前缀——如果消息有标题，拼在标题前面；没有标题就直接拼在正文前面（不单独起一行），这是照着 ntfy 官方客户端的实际行为对齐的。没命中的标签原样显示成灰色小圆角文字标签。
+标签渲染逻辑（`ui-common.js` 的 `renderMessageItem()`）：命中短码表的 emoji 拼成前缀——如果消息有标题，拼在标题前面；没有标题就直接拼在正文前面（不单独起一行），这是照着 ntfy 官方客户端的实际行为对齐的。没命中的标签原样显示成灰色小圆角文字标签。
 
 ## 优先级
 

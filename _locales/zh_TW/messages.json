@@ -233,5 +233,61 @@
   },
   "unsubscribeButton": {
     "message": "取消訂閱"
+  },
+  "openBoardTitle": {
+    "message": "在網頁中開啟訊息看板"
+  },
+  "boardNoChannelsHint": {
+    "message": "還沒有訂閱頻道，請在工具列彈出視窗裡訂閱。"
+  },
+  "boardAllChannels": {
+    "message": "全部頻道"
+  },
+  "boardSearchPlaceholder": {
+    "message": "搜尋訊息"
+  },
+  "boardNoMatchHint": {
+    "message": "沒有符合的訊息"
+  },
+  "boardMultiSelectHint": {
+    "message": "$KEY$ + 點擊可同時選擇多個頻道",
+    "placeholders": {
+      "key": {
+        "content": "$1"
+      }
+    }
+  },
+  "boardSelectedCount": {
+    "message": "$COUNT$ 個頻道",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "boardClearSelectedButton": {
+    "message": "清除所選頻道"
+  },
+  "boardClearResultsButton": {
+    "message": "清除搜尋結果"
+  },
+  "clearMessagesConfirm": {
+    "message": "清除這 $COUNT$ 筆訊息？",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "boardClearSearchTitle": {
+    "message": "清除關鍵字"
+  },
+  "clearConfirmButton": {
+    "message": "確認清除 $COUNT$ 筆",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   }
 }

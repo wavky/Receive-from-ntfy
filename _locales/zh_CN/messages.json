@@ -233,5 +233,61 @@
   },
   "unsubscribeButton": {
     "message": "取消订阅"
+  },
+  "openBoardTitle": {
+    "message": "在网页中打开消息看板"
+  },
+  "boardNoChannelsHint": {
+    "message": "还没有订阅频道，请在工具栏弹窗里订阅。"
+  },
+  "boardAllChannels": {
+    "message": "全部频道"
+  },
+  "boardSearchPlaceholder": {
+    "message": "搜索消息"
+  },
+  "boardNoMatchHint": {
+    "message": "没有匹配的消息"
+  },
+  "boardMultiSelectHint": {
+    "message": "$KEY$ + 点击可同时选择多个频道",
+    "placeholders": {
+      "key": {
+        "content": "$1"
+      }
+    }
+  },
+  "boardSelectedCount": {
+    "message": "$COUNT$ 个频道",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "boardClearSelectedButton": {
+    "message": "清除所选频道"
+  },
+  "boardClearResultsButton": {
+    "message": "清除搜索结果"
+  },
+  "clearMessagesConfirm": {
+    "message": "清除这 $COUNT$ 条消息？",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "boardClearSearchTitle": {
+    "message": "清除关键词"
+  },
+  "clearConfirmButton": {
+    "message": "确认清除 $COUNT$ 条",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   }
 }

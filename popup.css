@@ -36,6 +36,27 @@ h2 {
   cursor: pointer;
 }
 
+/* 标题行右侧的按钮组：就地确认时"取消"出现在"确认清除"左边 */
+.section-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.link-btn-muted {
+  color: #888;
+}
+
+.link-btn[hidden] {
+  display: none;
+}
+
+/* 清除全部的就地确认：第一次点后变红，再点一次才清 */
+.link-btn.danger {
+  color: #d9534f;
+  font-weight: 600;
+}
+
 header {
   display: flex;
   align-items: center;
@@ -92,19 +113,6 @@ h1 {
 .hidden {
   display: none;
 }
-
-.status {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  display: inline-block;
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7);
-}
-
-.status-idle { background: #bbb; }
-.status-connecting { background: #f0ad4e; }
-.status-open { background: #5cb85c; }
-.status-error { background: #d9534f; }
 
 .setting-row {
   display: flex;
@@ -276,171 +284,6 @@ button {
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: #ccc transparent;
-}
-
-#message-list li {
-  padding: 6px 4px;
-  border-bottom: 1px solid #eee;
-  cursor: default;
-}
-
-#message-list li:last-child {
-  border-bottom: none;
-}
-
-#message-list li.clickable {
-  cursor: pointer;
-}
-
-#message-list li.clickable:hover {
-  background: #f5f5f5;
-}
-
-.msg-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  color: #999;
-  font-size: 12px;
-  margin-bottom: 2px;
-}
-
-.msg-left {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-
-/* 频道名固定一行，太长时截断（被截断的末尾渐隐，见 popup.js updateChipTruncation） */
-.msg-topic {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.msg-topic.truncated {
-  mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
-}
-
-.msg-icon {
-  width: 14px;
-  height: 14px;
-  border-radius: 3px;
-  object-fit: cover;
-  flex-shrink: 0;
-}
-
-.msg-priority {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-}
-
-.msg-priority svg {
-  width: 13px;
-  height: 13px;
-  display: block;
-}
-
-.msg-right {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.msg-attach {
-  display: flex;
-  align-items: center;
-  color: #999;
-}
-
-.msg-attach svg {
-  width: 13px;
-  height: 13px;
-  display: block;
-}
-
-.msg-delete {
-  background: none;
-  border: none;
-  color: #bbb;
-  font-size: 15px;
-  line-height: 1;
-  padding: 0 2px;
-  cursor: pointer;
-}
-
-.msg-delete:hover {
-  color: #d9534f;
-}
-
-.msg-title {
-  font-weight: 600;
-}
-
-.msg-body {
-  color: #444;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.msg-body a {
-  color: #2f80ed;
-}
-
-.msg-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 4px;
-}
-
-.msg-tag-text {
-  background: #f0f0f0;
-  color: #777;
-  padding: 1px 7px;
-  border-radius: 10px;
-  font-size: 11px;
-}
-
-.msg-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
-}
-
-.msg-action-btn {
-  background: #eef4fc;
-  color: #2f80ed;
-  border: none;
-  border-radius: 4px;
-  padding: 3px 8px;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.msg-action-btn:hover {
-  background: #dceafc;
-}
-
-.msg-action-btn:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.topic-link {
-  color: inherit;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.topic-link:hover {
-  text-decoration: underline;
 }
 
 .topic-chips {
@@ -692,61 +535,6 @@ button {
   font-size: 13px;
 }
 
-/* 状态灯的悬停提示（自绘，见 popup.js renderStatusTooltip） */
-.status-tooltip {
-  position: fixed;
-  z-index: 10;
-  max-width: calc(100vw - 16px);
-  box-sizing: border-box;
-  padding: 6px 10px;
-  background: #fff;
-  border: 1px solid #ddd;
-  border-radius: 6px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-  color: #333;
-  font-size: 12px;
-  line-height: 1.6;
-  pointer-events: none;
-}
-
-.status-tooltip[hidden] {
-  display: none;
-}
-
-.status-tooltip-title {
-  color: #888;
-  font-weight: 600;
-}
-
-.status-tooltip-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.status-tooltip-row .status {
-  width: 8px;
-  height: 8px;
-  box-shadow: none;
-  flex-shrink: 0;
-}
-
-.status-tooltip-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.status-tooltip-state {
-  flex-shrink: 0;
-  margin-left: 10px;
-  color: #888;
-  white-space: nowrap;
-}
-
 /* 设置项旁的感叹号标记，悬停显示说明（代替常驻的说明文字） */
 .info-mark {
   display: inline-flex;
@@ -762,4 +550,9 @@ button {
 .info-mark svg {
   width: 14px;
   height: 14px;
+}
+
+/* 标题栏里两个图标按钮挨着放，第二个不再额外留左边距（header 本身有 gap） */
+.icon-btn + .icon-btn {
+  margin-left: 0;
 }

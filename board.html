@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Receive from ntfy</title>
+  <link rel="icon" href="icons/icon.svg" />
+  <link rel="stylesheet" href="common.css" />
+  <link rel="stylesheet" href="board.css" />
+</head>
+<body>
+  <header>
+    <img src="icons/icon.svg" alt="" class="app-icon" />
+    <h1 data-i18n="extName">Receive from ntfy</h1>
+    <span id="status" class="status status-idle" aria-describedby="status-tooltip"></span>
+    <div id="status-tooltip" class="status-tooltip" role="tooltip" hidden></div>
+  </header>
+
+  <div class="board-body">
+    <aside class="sidebar">
+      <ul id="channel-list" class="channel-list"></ul>
+    </aside>
+
+    <main id="stream" class="stream">
+      <div class="stream-inner">
+        <div class="stream-head">
+          <div class="stream-title">
+            <a id="stream-name" class="topic-link stream-name" target="_blank" rel="noopener noreferrer"></a>
+            <span id="stream-server" class="stream-server"></span>
+          </div>
+          <span class="search-wrap">
+            <input id="search" type="text" class="search" data-i18n-placeholder="boardSearchPlaceholder" placeholder="Search messages" autocomplete="off" />
+            <button type="button" id="search-clear" class="search-clear" data-i18n-title="boardClearSearchTitle" title="Clear search" hidden>×</button>
+          </span>
+          <button type="button" id="clear" class="clear-btn"></button>
+        </div>
+        <ul id="message-list" class="msg-list"></ul>
+        <p id="message-empty" class="hint" hidden></p>
+      </div>
+    </main>
+  </div>
+
+  <script src="shared.js"></script>
+  <script src="emoji-map.js"></script>
+  <script src="ui-common.js"></script>
+  <script src="board.js"></script>
+</body>
+</html>

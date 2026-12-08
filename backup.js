@@ -114,10 +114,8 @@ async function buildRestoreUpdate(data) {
   }
   if (data.historyLimit !== undefined) {
     const limit = clampHistoryLimit(data.historyLimit);
+    // 和设置页改条数时一样，超出新上限的旧消息由后台截掉（监听 historyLimit 变化）
     update.historyLimit = limit;
-    // 和设置页改条数时一样：现有消息超出新上限的部分截掉
-    const { messages = [] } = await browser.storage.local.get({ messages: [] });
-    if (messages.length > limit) update.messages = messages.slice(0, limit);
   }
   if (data.messageListHeight !== undefined) {
     update.messageListHeight = clampListHeight(data.messageListHeight);

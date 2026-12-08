@@ -1,0 +1,281 @@
+/* 弹窗和消息看板共用的样式：状态灯、消息卡片 */
+
+.status {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7);
+}
+
+.status-idle { background: #bbb; }
+.status-connecting { background: #f0ad4e; }
+.status-open { background: #5cb85c; }
+.status-error { background: #d9534f; }
+
+.msg-item {
+  padding: 6px 4px;
+  border-bottom: 1px solid #eee;
+  cursor: default;
+}
+
+.msg-item:last-child {
+  border-bottom: none;
+}
+
+.msg-item.clickable {
+  cursor: pointer;
+}
+
+.msg-item.clickable:hover {
+  background: #f5f5f5;
+}
+
+.msg-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  color: #999;
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+
+.msg-left {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* 频道名固定一行，太长时截断（被截断的末尾渐隐，见 popup.js updateChipTruncation） */
+.msg-topic {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.msg-topic.truncated {
+  mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
+}
+
+.msg-icon {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.msg-priority {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.msg-priority svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+
+.msg-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.msg-attach {
+  display: flex;
+  align-items: center;
+  color: #999;
+}
+
+.msg-attach svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+
+.msg-delete {
+  background: none;
+  border: none;
+  color: #bbb;
+  font-size: 15px;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+.msg-delete:hover {
+  color: #d9534f;
+}
+
+.msg-title {
+  font-weight: 600;
+}
+
+.msg-body {
+  color: #444;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.msg-body a {
+  color: #2f80ed;
+}
+
+.msg-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.msg-tag-text {
+  background: #f0f0f0;
+  color: #777;
+  padding: 1px 7px;
+  border-radius: 10px;
+  font-size: 11px;
+}
+
+.msg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.msg-action-btn {
+  background: #eef4fc;
+  color: #2f80ed;
+  border: none;
+  border-radius: 4px;
+  padding: 3px 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.msg-action-btn:hover {
+  background: #dceafc;
+}
+
+.msg-action-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.topic-link {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.topic-link:hover {
+  text-decoration: underline;
+}
+
+/* 状态灯的悬停提示（自绘，见 popup.js renderStatusTooltip） */
+.status-tooltip {
+  position: fixed;
+  z-index: 10;
+  max-width: calc(100vw - 16px);
+  box-sizing: border-box;
+  padding: 6px 10px;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  color: #333;
+  font-size: 12px;
+  line-height: 1.6;
+  pointer-events: none;
+}
+
+.status-tooltip[hidden] {
+  display: none;
+}
+
+.status-tooltip-title {
+  color: #888;
+  font-weight: 600;
+}
+
+.status-tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.status-tooltip-row .status {
+  width: 8px;
+  height: 8px;
+  box-shadow: none;
+  flex-shrink: 0;
+}
+
+.status-tooltip-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-tooltip-state {
+  flex-shrink: 0;
+  margin-left: 10px;
+  color: #888;
+  white-space: nowrap;
+}
+
+/* 未读消息高亮；读过（真正出现在可视区域里）几秒后淡出，见 ui-common.js 的 createReadTracker */
+.msg-item {
+  transition: background-color 1.5s;
+}
+
+.msg-item.fresh {
+  background: #fff4c7;
+}
+
+/* 不显示频道名时，标题（或正文）和优先级图标、时间排在同一行（见 ui-common.js renderMessageItem）。
+   这一行不再是灰色小字，左边用正文的字号颜色；行高固定，图标和右边的时间都对齐第一行文字 */
+.msg-top-inline {
+  align-items: flex-start;
+  color: inherit;
+  font-size: inherit;
+  margin-bottom: 0;
+}
+
+.msg-top-inline .msg-left {
+  flex: 1;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.msg-top-inline .msg-title,
+.msg-top-inline .msg-body {
+  min-width: 0;
+  line-height: 22px;
+}
+
+.msg-top-inline .msg-priority,
+.msg-top-inline .msg-icon {
+  align-self: flex-start;
+  height: 22px;
+}
+
+.msg-top-inline .msg-icon {
+  height: 16px;
+  margin-top: 3px;
+}
+
+.msg-top-inline .msg-right {
+  height: 22px;
+  color: #999;
+  font-size: 13px;
+}

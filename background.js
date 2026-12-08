@@ -37,11 +37,86 @@ function playDing() {
   }
 }
 
-async function recordMessage(topic, data) {
-  const { messages = [], unreadCount = 0, historyLimit = DEFAULT_HISTORY_LIMIT } =
+// 未读按条记录：unreadIds 是还没"真正出现过"的消息 id（最新的在前），工具栏角标显示它的条数。
+// 弹窗和看板里，消息条目滚进可视区域才算读过（ui-common.js 的 createReadTracker），
+// 它们不直接改存储，而是发 markRead 消息给后台，由后台统一写。
+// messages 同理：新消息写入、删除/清除、退订后的清理、历史条数调小后的截断，都要读改写 messages，
+// 弹窗、看板直接改的话会和新消息的写入互相覆盖（新消息丢失，或刚删的又冒回来）。
+// 所以 messages 和 unreadIds 都只由后台写，所有写入串在 serial() 这一条队列里依次执行
+let unreadIds = [];
+let writeQueue = Promise.resolve();
+
+function serial(task) {
+  const run = writeQueue.then(task, task);
+  writeQueue = run.catch((e) => console.error("[ntfy]", e));
+  return run;
+}
+
+async function saveUnread(ids) {
+  unreadIds = ids;
+  await browser.storage.local.set({ unreadIds });
+  updateBadge(unreadIds.length);
+}
+
+function markRead(ids) {
+  return serial(async () => {
+    const read = new Set(ids);
+    const next = unreadIds.filter((id) => !read.has(id));
+    if (next.length !== unreadIds.length) await saveUnread(next);
+  });
+}
+
+// 在队列里执行：按 keep 过滤当前消息列表，消息和未读一起写回（删掉的消息不再算未读）
+function filterMessages(keep) {
+  return serial(async () => {
+    const { messages } = await browser.storage.local.get({ messages: [] });
+    const next = messages.filter(keep);
+    if (next.length === messages.length) return;
+    const exists = new Set(next.map((m) => m.id));
+    unreadIds = unreadIds.filter((id) => exists.has(id));
+    await browser.storage.local.set({ messages: next, unreadIds });
+    updateBadge(unreadIds.length);
+  });
+}
+
+// 弹窗、看板的删除和清除：ids 删指定的几条，topics 删这些频道的全部消息，all 清空
+function deleteMessages({ ids, topics, all }) {
+  if (all) return filterMessages(() => false);
+  const idSet = new Set(Array.isArray(ids) ? ids : []);
+  const topicSet = new Set(Array.isArray(topics) ? topics : []);
+  return filterMessages((m) => !idSet.has(m.id) && !topicSet.has(m.topic));
+}
+
+// 只保留订阅中的频道的消息：退订时连同这个频道的消息一起删掉；
+// 旧版本退订时不删消息，启动时也清一遍
+async function dropUnsubscribedMessages() {
+  const { topics } = await browser.storage.local.get({ topics: [] });
+  await filterMessages((m) => topics.includes(m.topic));
+}
+
+// 历史条数调小（设置页、恢复备份）后，截掉超出新上限的旧消息
+async function applyHistoryLimit() {
+  const { historyLimit } = await browser.storage.local.get({ historyLimit: DEFAULT_HISTORY_LIMIT });
+  const limit = clampHistoryLimit(historyLimit);
+  await serial(async () => {
+    const { messages } = await browser.storage.local.get({ messages: [] });
+    if (messages.length <= limit) return;
+    const next = messages.slice(0, limit);
+    const exists = new Set(next.map((m) => m.id));
+    unreadIds = unreadIds.filter((id) => exists.has(id));
+    await browser.storage.local.set({ messages: next, unreadIds });
+    updateBadge(unreadIds.length);
+  });
+}
+
+function recordMessage(topic, data) {
+  return serial(() => recordMessageNow(topic, data));
+}
+
+async function recordMessageNow(topic, data) {
+  const { messages = [], historyLimit = DEFAULT_HISTORY_LIMIT } =
     await browser.storage.local.get({
       messages: [],
-      unreadCount: 0,
       historyLimit: DEFAULT_HISTORY_LIMIT
     });
 
@@ -63,13 +138,16 @@ async function recordMessage(topic, data) {
   };
 
   const nextMessages = [entry, ...messages].slice(0, historyLimit);
-  const nextUnread = unreadCount + 1;
+  // 被历史条数挤掉的消息也不再算未读
+  const kept = new Set(nextMessages.map((m) => m.id));
+  unreadIds = [entry.id, ...unreadIds.filter((id) => id !== entry.id && kept.has(id))];
 
+  // 消息和未读在同一次写入里变，弹窗和看板收到的 onChanged 里两者是一致的
   await browser.storage.local.set({
     messages: nextMessages,
-    unreadCount: nextUnread
+    unreadIds
   });
-  updateBadge(nextUnread);
+  updateBadge(unreadIds.length);
 }
 
 async function showNotification(topic, data) {
@@ -388,13 +466,37 @@ browser.notifications.onClicked.addListener((id) => {
 browser.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
   if (changes.topics || changes.serverAuth) syncConnections();
-  if (changes.unreadCount) updateBadge(changes.unreadCount.newValue || 0);
+  if (changes.topics) dropUnsubscribedMessages();
+  if (changes.historyLimit) applyHistoryLimit();
+});
+
+// 读入未读记录。旧版本只存了未读条数（unreadCount），那几条就是消息列表最前面的几条
+// （最新的在前；打开弹窗会清零），换算成 id 后删掉旧字段
+async function loadUnread() {
+  const { unreadIds: stored, unreadCount = 0, messages = [] } =
+    await browser.storage.local.get({ unreadIds: null, unreadCount: 0, messages: [] });
+  if (Array.isArray(stored)) {
+    const exists = new Set(messages.map((m) => m.id));
+    await saveUnread(stored.filter((id) => exists.has(id)));
+    return;
+  }
+  await saveUnread(messages.slice(0, unreadCount).map((m) => m.id));
+  await browser.storage.local.remove("unreadCount");
+}
+
+browser.runtime.onMessage.addListener((msg) => {
+  if (!msg) return undefined;
+  if (msg.type === "markRead" && Array.isArray(msg.ids)) return markRead(msg.ids);
+  if (msg.type === "deleteMessages") return deleteMessages(msg);
+  return undefined;
 });
 
 async function init() {
+  // 先读入未读记录（旧版本的未读条数要按清理前的消息列表换算），再清理已退订频道的消息，
+  // 最后才连服务器，免得新消息按空的未读列表写进去
+  await serial(loadUnread);
+  await dropUnsubscribedMessages();
   await syncConnections();
-  const { unreadCount = 0 } = await browser.storage.local.get({ unreadCount: 0 });
-  updateBadge(unreadCount);
 }
 
 // 常驻后台页：脚本被加载本身就等于扩展启动了，不需要再额外监听
