@@ -10,6 +10,9 @@ A Firefox extension for subscribing to [ntfy](https://ntfy.sh) topics, on ntfy.s
   <img src="screenshots/popup-en-main.png" width="320" alt="Main view screenshot" />
   <img src="screenshots/popup-en-settings.png" width="320" alt="Settings view screenshot" />
 </p>
+<p align="center">
+  <img src="screenshots/board-en.png" width="660" alt="Message center screenshot" />
+</p>
 
 ## Features
 
@@ -24,7 +27,7 @@ A Firefox extension for subscribing to [ntfy](https://ntfy.sh) topics, on ntfy.s
 - Attachment / custom icon indicator
 - Action buttons (open link / send request / copy text)
 - Message history cache
-- Full-page message board in a tab (channel list + message stream, searchable)
+- Full-page message center in a tab (channel list + message stream, searchable)
 - Chinese (Simplified/Traditional) and English UI, follows Firefox's language
 
 **Not supported**

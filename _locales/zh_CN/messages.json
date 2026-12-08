@@ -235,7 +235,7 @@
     "message": "取消订阅"
   },
   "openBoardTitle": {
-    "message": "在网页中打开消息看板"
+    "message": "在网页中打开消息中心"
   },
   "boardNoChannelsHint": {
     "message": "还没有订阅频道，请在工具栏弹窗里订阅。"

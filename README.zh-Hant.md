@@ -10,6 +10,9 @@
   <img src="screenshots/popup-zh-Hant-main.png" width="320" alt="主畫面截圖" />
   <img src="screenshots/popup-zh-Hant-settings.png" width="320" alt="設定頁截圖" />
 </p>
+<p align="center">
+  <img src="screenshots/board-zh-Hant.png" width="660" alt="訊息中心截圖" />
+</p>
 
 ## 功能
 
@@ -24,7 +27,7 @@
 - 附件 / 自訂圖示提示
 - 操作按鈕（開啟連結 / 發送請求 / 複製文字）
 - 歷史訊息快取
-- 網頁版訊息看板（頻道清單 + 訊息流，可搜尋）
+- 網頁版訊息中心（頻道清單 + 訊息流，可搜尋）
 - 中文（簡/繁）、英文介面，跟隨 Firefox 語言自動切換
 
 **不支援**

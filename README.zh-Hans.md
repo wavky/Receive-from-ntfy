@@ -10,6 +10,9 @@
   <img src="screenshots/popup-zh-Hans-main.png" width="320" alt="主界面截图" />
   <img src="screenshots/popup-zh-Hans-settings.png" width="320" alt="设置页截图" />
 </p>
+<p align="center">
+  <img src="screenshots/board-zh-Hans.png" width="660" alt="消息中心截图" />
+</p>
 
 ## 功能
 
@@ -24,7 +27,7 @@
 - 附件 / 自定义图标提示
 - 操作按钮（打开链接 / 发请求 / 复制文本）
 - 历史消息缓存
-- 网页版消息看板（频道列表 + 消息流，可搜索）
+- 网页版消息中心（频道列表 + 消息流，可搜索）
 - 中文（简/繁）、英文界面，跟随 Firefox 语言自动切换
 
 **不支持**

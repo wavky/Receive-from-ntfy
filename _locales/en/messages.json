@@ -235,7 +235,7 @@
     "message": "Unsubscribe"
   },
   "openBoardTitle": {
-    "message": "Open message board in a tab"
+    "message": "Open message center in a tab"
   },
   "boardNoChannelsHint": {
     "message": "No channels subscribed yet. Subscribe from the toolbar popup."
