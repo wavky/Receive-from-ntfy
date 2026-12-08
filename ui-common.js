@@ -589,6 +589,16 @@ function makeSortable(container, { item, handle = null, axis = "y", onDragEnd = 
       ghost.style.top = `${ev.clientY - offsetY}px`;
       const others = [...container.querySelectorAll(item)].filter((n) => n !== el && n.dataset.key);
       if (others.length === 0) return;
+      // 鼠标在占位（被拖元素自己）上：不动，并清掉 last，之后移进哪一项都能换。
+      // 要先于下面"在列表上方/下方"的判断：被拖的换到了第一项，鼠标回到它的占位上时，
+      // 按"其余项"算仍然在列表上方，last 一直清不掉，再移进第二项也不换（实测反馈）
+      const own = el.getBoundingClientRect();
+      const onOwn = ev.clientY >= own.top && ev.clientY <= own.bottom &&
+        (axis === "y" || (ev.clientX >= own.left && ev.clientX <= own.right));
+      if (onOwn) {
+        last = null;
+        return;
+      }
       // 鼠标移到哪一项上，被拖的就占它的位置：原来在它后面就放到它前面，原来在它前面就放到它后面。
       // 不按目标的左右/上下半区判定：拖到某个标签上就该换到那个位置，半区判定会落到它后面一格（实测反馈）
       let target = null;
@@ -613,9 +623,12 @@ function makeSortable(container, { item, handle = null, axis = "y", onDragEnd = 
         return;
       }
       if (target === last) return;
-      last = target;
       const ref = placeBefore ? target : target.nextSibling;
-      if (ref !== el && el.nextSibling !== ref) target.parentNode.insertBefore(el, ref);
+      // 已经在这个位置上（比如鼠标在最后一项下方、被拖的本来就是最后一项）：不算换位，不记 last。
+      // 记了的话，鼠标再移进这一项会被当成"刚换过"而不动，被拖的会跳过它（实测反馈）
+      if (ref === el || el.nextSibling === ref) return;
+      last = target;
+      target.parentNode.insertBefore(el, ref);
     }
 
     function end() {
