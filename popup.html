@@ -12,6 +12,7 @@
     <h1 id="page-title" data-i18n="extName">Receive from ntfy</h1>
     <span id="status" class="status status-idle" aria-describedby="status-tooltip"></span>
     <div id="status-tooltip" class="status-tooltip" role="tooltip" hidden></div>
+    <div id="info-tooltip" class="status-tooltip info-tooltip" role="tooltip" hidden></div>
     <button type="button" id="open-board" class="icon-btn" data-i18n-title="openBoardTitle" title="Open message board"></button>
     <button type="button" id="view-toggle" class="icon-btn" data-i18n-title="settingsTitle" title="Settings"></button>
   </header>
@@ -60,7 +61,6 @@
         <svg class="collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
       </button>
       <div id="server-auth-panel" class="hidden">
-        <p class="hint-small server-hint" data-i18n="serverAuthHint">Only needed if the server requires sign-in.</p>
         <ul id="server-list"></ul>
       </div>
     </div>

@@ -101,6 +101,7 @@ const MESSAGE_LIST_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 
 </svg>`;
 
 function setView(view) {
+  hideInfoTooltip();
   const showSettings = view === "settings";
   mainView.classList.toggle("hidden", showSettings);
   settingsView.classList.toggle("hidden", !showSettings);
@@ -213,7 +214,7 @@ function render(topics) {
   updateServerNameTruncation();
 }
 
-// 自建服务器的登录：每个用到的非 ntfy.sh 服务器一项，小圆点是这台服务器的连接状态。
+// 服务器登录：每个用到的服务器一项（ntfy.sh 排第一，可选登录，给 ntfy.sh 账号读受保护的频道用），小圆点是这台服务器的连接状态。
 // 登录方式用下拉框明确选（不登录 / 用户名和密码 / 访问令牌），不靠输入内容猜。
 // 凭据存在 serverAuth（服务器地址 -> 凭据对象，见 shared.js 的 normalizeCredential），后台监听到变化会重连这台服务器。
 // 平时收起，点"服务器登录"展开；刚订阅一个还没设置登录的私服、或打开弹窗时有私服连接失败，自动展开，免得找不到入口
@@ -258,6 +259,9 @@ async function saveCredential(server, credential) {
   await browser.storage.local.set({ serverAuth: latest });
 }
 
+// 和 popup.html 里"系统通知"旁边的感叹号同一个图标
+const INFO_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="7" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>`;
+
 const EDIT_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
   <path d="M12 20h9"></path>
   <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
@@ -279,6 +283,9 @@ function credentialSummary(credential) {
 function renderServerItem(server, credential, editing) {
   const li = document.createElement("li");
   li.dataset.server = server;
+  // 记下建这一项时的凭据，别处（恢复备份、另一个窗口）改了凭据时 renderServers 据此重建
+  li.dataset.credential = JSON.stringify(credential || null);
+  if (editing) li.dataset.editing = "1";
 
   const head = document.createElement("div");
   head.className = "server-head";
@@ -287,9 +294,20 @@ function renderServerItem(server, credential, editing) {
   dot.dataset.server = server;
   const name = document.createElement("span");
   name.className = "server-name";
-  name.textContent = serverLabel(server);
+  name.textContent = server === DEFAULT_SERVER
+    ? browser.i18n.getMessage("publicServerLabel")
+    : serverLabel(server);
   name.title = server;
   head.append(dot, name);
+  // ntfy.sh 绝大多数人不登录：名字旁边放一个和"系统通知"一样的感叹号，悬停说明这一项是做什么的，免得以为必须填
+  if (server === DEFAULT_SERVER) {
+    name.classList.add("server-name-fit");
+    const info = document.createElement("span");
+    info.className = "info-mark server-info";
+    info.title = browser.i18n.getMessage("publicServerAuthNote");
+    info.appendChild(svgToElement(INFO_ICON));
+    head.appendChild(info);
+  }
   li.appendChild(head);
 
   const rerender = (cred, edit) => {
@@ -314,6 +332,7 @@ function renderServerItem(server, credential, editing) {
     const hint = document.createElement("p");
     hint.className = "server-error-hint";
     hint.dataset.server = server;
+    if (credential) hint.dataset.signedIn = "1";
     li.appendChild(hint);
     updateServerHint(hint);
     return li;
@@ -403,19 +422,24 @@ function renderServerItem(server, credential, editing) {
   return li;
 }
 
+// 每台订阅中的服务器一项，ntfy.sh 固定排第一（用来登录 ntfy.sh 账号、读受保护的频道），私服按订阅先后
 async function renderServers(topics) {
   const servers = [...new Set(topics.map((t) => parseSubscription(t).server))]
-    .filter((s) => s !== DEFAULT_SERVER);
+    .sort((a, b) => (a === DEFAULT_SERVER ? -1 : b === DEFAULT_SERVER ? 1 : 0));
   serverSection.classList.toggle("hidden", servers.length === 0);
   const { serverAuth = {} } = await browser.storage.local.get({ serverAuth: {} });
 
   // 已经在列表里的服务器沿用原来的节点：订阅列表一变就整体重建的话，
-  // 用户正在编辑的登录表单（已输入未保存的内容）会被清掉
+  // 用户正在编辑的登录表单（已输入未保存的内容）会被清掉。
+  // 不在编辑、但凭据被别处改了的要重建，否则摘要和提示（已登录/没登录）还是旧的
   const existing = new Map([...serverListEl.children].map((li) => [li.dataset.server, li]));
-  const items = servers.map((server) =>
-    existing.get(server) ||
-    renderServerItem(server, normalizeCredential(serverAuth[server]), pendingEditServers.has(server))
-  );
+  const items = servers.map((server) => {
+    const credential = normalizeCredential(serverAuth[server]);
+    const li = existing.get(server);
+    if (li && (li.dataset.editing || li.dataset.credential === JSON.stringify(credential))) return li;
+    return renderServerItem(server, credential, pendingEditServers.has(server));
+  });
+  hideInfoTooltip();
   serverListEl.replaceChildren(...items);
   updateServerNameTruncation();
   scheduleFitListHeight();
@@ -440,9 +464,11 @@ function updateServerHint(hint) {
   const allDenied = own.length > 0 && own.every((t) => deniedTopics.has(t));
   hint.hidden = status !== "error" && status !== "partial";
   // 部分频道没权限多半是账号没授权这几个频道；全部没权限多半是没登录或登错了账号
-  let key = "serverErrorHint";
-  if (status === "partial") key = "serverDeniedHint";
-  else if (status === "error" && allDenied) key = "serverAllDeniedHint";
+  // ntfy.sh 普通的连接失败多半是网络问题，不让不登录的大多数人去查登录信息
+  let key = server === DEFAULT_SERVER ? "statusError" : "serverErrorHint";
+  // 没登录时部分频道没权限：要的是登录，不是"检查账号权限"（比如 ntfy.sh 上订了别人设成私有的保留频道）
+  if (status === "partial") key = hint.dataset.signedIn ? "serverDeniedHint" : "serverDeniedSignInHint";
+  else if (status === "error" && allDenied) key = hint.dataset.signedIn ? "serverAllDeniedHint" : "serverAllDeniedSignInHint";
   hint.textContent = browser.i18n.getMessage(key);
 }
 
@@ -632,6 +658,48 @@ form.addEventListener("submit", async (e) => {
 // 感叹号标记在 label 里，点它不要顺带切换勾选框，它只负责悬停显示提示
 document.getElementById("system-notify-info").addEventListener("click", (e) => e.preventDefault());
 
+// 感叹号（.info-mark）的悬停说明：自己画，不用原生 title——原生提示一点击就消失，用户点感叹号想看说明反而看不到。
+// 和状态灯的提示同一套样式（position: fixed 的浮层，不撑大弹窗）。用事件委托，ntfy.sh 那一项的感叹号是动态生成的也能用。
+// 页面上写的 title（含 data-i18n-title 翻译过来的）在第一次悬停时挪到 data-tip，免得原生提示和自绘的一起出来
+const infoTooltip = document.getElementById("info-tooltip");
+let infoTooltipTimer = null;
+
+function showInfoTooltip(mark) {
+  // 等待显示的这 0.3 秒里感叹号可能被换掉了（服务器列表重建、切换视图），就不显示
+  if (!mark.isConnected || !mark.offsetParent || !mark.dataset.tip) return;
+  infoTooltip.textContent = mark.dataset.tip;
+  infoTooltip.hidden = false;
+  const r = mark.getBoundingClientRect();
+  const margin = 8;
+  const width = infoTooltip.offsetWidth;
+  const left = Math.max(margin, Math.min(r.left + r.width / 2 - width / 2, window.innerWidth - margin - width));
+  infoTooltip.style.left = `${left}px`;
+  infoTooltip.style.top = `${r.bottom + 6}px`;
+}
+
+// 感叹号被移除或隐藏时收不到 mouseout，提示框会一直挂着：重建服务器列表、切换视图时主动收起
+function hideInfoTooltip() {
+  clearTimeout(infoTooltipTimer);
+  infoTooltip.hidden = true;
+}
+
+document.addEventListener("mouseover", (e) => {
+  const mark = e.target.closest && e.target.closest(".info-mark");
+  if (!mark) return;
+  if (mark.title) {
+    mark.dataset.tip = mark.title;
+    mark.removeAttribute("title");
+  }
+  clearTimeout(infoTooltipTimer);
+  infoTooltipTimer = setTimeout(() => showInfoTooltip(mark), STATUS_TOOLTIP_DELAY_MS);
+});
+
+document.addEventListener("mouseout", (e) => {
+  const mark = e.target.closest && e.target.closest(".info-mark");
+  if (!mark || mark.contains(e.relatedTarget)) return;
+  hideInfoTooltip();
+});
+
 systemNotifyToggle.addEventListener("change", () => {
   browser.storage.local.set({ systemNotifyEnabled: systemNotifyToggle.checked });
 });
@@ -808,6 +876,7 @@ browser.storage.onChanged.addListener((changes, area) => {
   if (changes.topics) render(changes.topics.newValue || []);
   if (changes.status) renderStatus(changes.status.newValue);
   if (changes.serverStatus) renderServerStatus(changes.serverStatus.newValue);
+  if (changes.serverAuth && !changes.topics) renderServers(currentTopics);
   if (changes.deniedTopics) {
     deniedTopics = new Set(changes.deniedTopics.newValue || []);
     applyDeniedTopics();
@@ -857,12 +926,14 @@ browser.storage.onChanged.addListener((changes, area) => {
   historyLimitValueInput.value = historyLimit;
 
   // 打开弹窗时有私服连接失败、或有频道没有读取权限，就默认展开"服务器登录"：多半是登录信息或账号权限不对，
-  // 直接给出入口和提示。只在打开时判断一次，之后状态变化不再自动开合，免得和用户手动收起打架
-  const failedPrivate = topics.some((t) => {
+  // 直接给出入口和提示。ntfy.sh 只看有没有频道没权限：普通的连接失败多半是网络问题，登录帮不上忙。
+  // 只在打开时判断一次，之后状态变化不再自动开合，免得和用户手动收起打架
+  const needsSignIn = topics.some((t) => {
     const { server } = parseSubscription(t);
-    return server !== DEFAULT_SERVER && (serverStatus[server] === "error" || serverStatus[server] === "partial");
+    if (server === DEFAULT_SERVER) return deniedTopics.has(t);
+    return serverStatus[server] === "error" || serverStatus[server] === "partial";
   });
-  if (failedPrivate) setServerAuthExpanded(true);
+  if (needsSignIn) setServerAuthExpanded(true);
 
   // 一个频道都没订阅时，直接打开设置页方便新用户找到订阅入口
   setView(topics.length === 0 ? "settings" : "main");

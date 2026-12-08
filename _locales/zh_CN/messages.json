@@ -69,7 +69,7 @@
     "message": "导出备份文件"
   },
   "exportDesc": {
-    "message": "把已订阅的频道和设置保存为一个文件，不含消息记录。自建服务器的登录凭据也会存入文件，请妥善保管。"
+    "message": "把已订阅的频道和设置保存为一个文件，不含消息记录。服务器的登录凭据也会存入文件，请妥善保管。"
   },
   "exportHeading": {
     "message": "导出"
@@ -154,6 +154,9 @@
   "publicServerLabel": {
     "message": "ntfy.sh（公共服务器）"
   },
+  "publicServerAuthNote": {
+    "message": "可选：登录 ntfy.sh 账号以读取受保护的频道"
+  },
   "recentMessagesHeading": {
     "message": "最近消息"
   },
@@ -183,9 +186,6 @@
   "serverAuthHeading": {
     "message": "服务器登录"
   },
-  "serverAuthHint": {
-    "message": "仅在服务器要求登录时设置。"
-  },
   "serverErrorHint": {
     "message": "连接失败，请检查登录信息"
   },
@@ -198,8 +198,14 @@
   "serverDeniedHint": {
     "message": "部分频道无权读取，请检查账号权限"
   },
+  "serverDeniedSignInHint": {
+    "message": "部分频道无权读取，需要登录"
+  },
   "serverAllDeniedHint": {
     "message": "无权读取频道，请检查登录信息"
+  },
+  "serverAllDeniedSignInHint": {
+    "message": "无权读取频道，需要登录"
   },
   "settingsTitle": {
     "message": "设置"

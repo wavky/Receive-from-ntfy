@@ -306,6 +306,18 @@ async function checkTopicAccess(server, topics, auth) {
   }
 }
 
+// 找出没权限的频道：先一次查全部，全都有权限（多半是网络或服务器的问题）、登录信息不对、或结果不明，就不用往下查；
+// 被拒了就对半分开再查，直到单个频道。一个频道没权限时请求数是 2·log₂N 左右，
+// 不像逐个查那样一下发出 N 个请求，耗光 ntfy.sh 的请求额度（之后 SSE 重连也会被限流）。依次发，不并发
+async function probeTopics(server, topics, auth) {
+  const result = await checkTopicAccess(server, topics, auth);
+  if (result !== "denied" || topics.length === 1) return topics.map(() => result);
+  const mid = Math.ceil(topics.length / 2);
+  const left = await probeTopics(server, topics.slice(0, mid), auth);
+  const right = await probeTopics(server, topics.slice(mid), auth);
+  return [...left, ...right];
+}
+
 class ServerConnection {
   constructor(server) {
     this.server = server;
@@ -328,6 +340,7 @@ class ServerConnection {
     // 换了订阅也不补（新频道没有"断线"可言）
     this.lastServerTime = null;
     this.lastServerTopics = new Set();
+    this.lastAliveAt = 0;
     // 这次连接实际订阅的频道（剔除了没权限的）
     this.connectedTopics = [];
     // 没有读取权限的频道名（不含服务器），不放进连接里，见 checkTopicAccess
@@ -398,6 +411,8 @@ class ServerConnection {
       this.lastServerTime = data.time;
       this.lastServerTopics = new Set(this.connectedTopics);
     }
+    // 本机时间：判断上次收到帧是不是"刚才"（放回频道时的补收用，见 connect）
+    this.lastAliveAt = Date.now();
     this.resetHeartbeat();
   }
 
@@ -442,9 +457,13 @@ class ServerConnection {
 
     const params = new URLSearchParams();
     // 补收只在这次的频道都是上次连着的频道时做（剔除了没权限的频道也算），新加的频道没有"断线"可言；
-    // 放回恢复了权限的频道时例外（restored），它最多补到上次心跳以来的几十秒。
+    // 放回恢复了权限的频道时例外（restored），但只在连接刚才还活着时：这样最多补到上次心跳以来的几十秒；
+    // 这台服务器之前一直没有连接（比如频道全被剔除）的话，lastServerTime 可能是几小时前，
+    // 放回的频道会把这段时间的缓存消息全当新通知弹出来，这时放回的频道不补收（整条连接不带 since）。
     // 同时新订阅的频道不能沾光：它订阅之前的消息不该当成补收弹出来
-    if (this.lastServerTime !== null && topics.every((t) => this.lastServerTopics.has(t) || restored.has(t))) {
+    const recentlyAlive = Date.now() - this.lastAliveAt < HEARTBEAT_TIMEOUT_MS;
+    const resumable = (t) => this.lastServerTopics.has(t) || (recentlyAlive && restored.has(t));
+    if (this.lastServerTime !== null && topics.every(resumable)) {
       params.set("since", String(this.lastServerTime - 1));
     }
     const auth = authParam(JSON.parse(this.credential));
@@ -515,11 +534,7 @@ class ServerConnection {
     const auth = authParam(JSON.parse(credential));
     let results;
     try {
-      // 先一次查全部：全都有权限（多半是网络或服务器的问题）、登录信息不对、或结果不明，都不用逐个查
-      const all = await checkTopicAccess(this.server, topics, auth);
-      results = all === "denied"
-        ? await Promise.all(topics.map((t) => checkTopicAccess(this.server, [t], auth)))
-        : topics.map(() => all);
+      results = await probeTopics(this.server, topics, auth);
     } finally {
       this.probing = false;
     }
@@ -636,13 +651,19 @@ async function syncConnections() {
     }
     // 换了凭据，原来没权限的频道可能有权限了，全部放回去重新试；
     // 只是增减了频道，退订掉的从没权限列表里去掉，其余的继续剔除（新频道没权限的话，连接失败时会探测出来）
-    if (conn.credential !== credential) conn.denied.clear();
-    else for (const t of conn.denied) if (!serverTopics.includes(t)) conn.denied.delete(t);
+    // 换凭据放回去的频道和复查放回的一样处理补收（restored），否则其余频道在重连这一下的消息会丢
+    let restored = new Set();
+    if (conn.credential !== credential) {
+      restored = new Set([...conn.denied].filter((t) => serverTopics.includes(t)));
+      conn.denied.clear();
+    } else {
+      for (const t of conn.denied) if (!serverTopics.includes(t)) conn.denied.delete(t);
+    }
     conn.scheduleRecheck();
     conn.resetProbe();
     conn.topics = serverTopics;
     conn.credential = credential;
-    conn.connect();
+    conn.connect({ restored });
   }
 
   publishStatus();

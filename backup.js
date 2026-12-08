@@ -15,8 +15,8 @@ const SETTINGS_DEFAULTS = {
   muteThreshold: DEFAULT_MUTE_THRESHOLD,
   historyLimit: DEFAULT_HISTORY_LIMIT,
   messageListHeight: DEFAULT_LIST_HEIGHT,
-  // 自建服务器的登录凭据（服务器地址 -> 凭据对象，格式见 shared.js 的 normalizeCredential）。也备份进去，
-  // 否则恢复后私服频道全都连不上；导出说明里提醒了用户文件里有凭据
+  // 服务器的登录凭据，含 ntfy.sh 账号（服务器地址 -> 凭据对象，格式见 shared.js 的 normalizeCredential）。也备份进去，
+  // 否则恢复后需要登录的频道全都连不上；导出说明里提醒了用户文件里有凭据
   serverAuth: {}
 };
 
@@ -129,7 +129,7 @@ async function buildRestoreUpdate(data) {
     for (const [rawServer, rawCredential] of Object.entries(data.serverAuth)) {
       const server = normalizeServer(rawServer);
       const credential = normalizeCredential(rawCredential);
-      if (!server || server === DEFAULT_SERVER || !credential) continue;
+      if (!server || !credential) continue;
       if (JSON.stringify(mergedAuth[server]) !== JSON.stringify(credential)) {
         mergedAuth[server] = credential;
         changed = true;

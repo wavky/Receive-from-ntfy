@@ -69,7 +69,7 @@
     "message": "匯出備份檔案"
   },
   "exportDesc": {
-    "message": "把已訂閱的頻道和設定儲存為一個檔案，不含訊息紀錄。自架伺服器的登入憑證也會存入檔案，請妥善保管。"
+    "message": "把已訂閱的頻道和設定儲存為一個檔案，不含訊息紀錄。伺服器的登入憑證也會存入檔案，請妥善保管。"
   },
   "exportHeading": {
     "message": "匯出"
@@ -154,6 +154,9 @@
   "publicServerLabel": {
     "message": "ntfy.sh（公共伺服器）"
   },
+  "publicServerAuthNote": {
+    "message": "可選：登入 ntfy.sh 帳號以讀取受保護的頻道"
+  },
   "recentMessagesHeading": {
     "message": "最近訊息"
   },
@@ -183,9 +186,6 @@
   "serverAuthHeading": {
     "message": "伺服器登入"
   },
-  "serverAuthHint": {
-    "message": "僅在伺服器要求登入時設定。"
-  },
   "serverErrorHint": {
     "message": "連線失敗，請檢查登入資訊"
   },
@@ -198,8 +198,14 @@
   "serverDeniedHint": {
     "message": "部分頻道無權讀取，請檢查帳號權限"
   },
+  "serverDeniedSignInHint": {
+    "message": "部分頻道無權讀取，需要登入"
+  },
   "serverAllDeniedHint": {
     "message": "無權讀取頻道，請檢查登入資訊"
+  },
+  "serverAllDeniedSignInHint": {
+    "message": "無權讀取頻道，需要登入"
   },
   "settingsTitle": {
     "message": "設定"

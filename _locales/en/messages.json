@@ -69,7 +69,7 @@
     "message": "Export backup file"
   },
   "exportDesc": {
-    "message": "Save your subscribed channels and settings to a file. Message history is not included. Sign-in credentials for self-hosted servers are included, so keep the file safe."
+    "message": "Save your subscribed channels and settings to a file. Message history is not included. Server sign-in credentials are included, so keep the file safe."
   },
   "exportHeading": {
     "message": "Export"
@@ -154,6 +154,9 @@
   "publicServerLabel": {
     "message": "ntfy.sh (public)"
   },
+  "publicServerAuthNote": {
+    "message": "Optional: sign in to read protected ntfy.sh topics"
+  },
   "recentMessagesHeading": {
     "message": "Recent messages"
   },
@@ -183,9 +186,6 @@
   "serverAuthHeading": {
     "message": "Server sign-in"
   },
-  "serverAuthHint": {
-    "message": "Only needed if the server requires sign-in."
-  },
   "serverErrorHint": {
     "message": "Connection failed. Check the sign-in details."
   },
@@ -198,8 +198,14 @@
   "serverDeniedHint": {
     "message": "Some topics can't be read. Check the account's permissions."
   },
+  "serverDeniedSignInHint": {
+    "message": "Some topics can't be read. Sign in to read them."
+  },
   "serverAllDeniedHint": {
     "message": "No access to these topics. Check the sign-in details."
+  },
+  "serverAllDeniedSignInHint": {
+    "message": "No access to these topics. Sign in to read them."
   },
   "settingsTitle": {
     "message": "Settings"

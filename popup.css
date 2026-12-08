@@ -444,13 +444,9 @@ button {
   transform: none;
 }
 
-.server-hint {
-  margin: 4px 0 6px;
-}
-
 #server-list {
   list-style: none;
-  margin: 0 0 4px;
+  margin: 8px 0 4px;
   padding: 0;
 }
 
@@ -476,6 +472,15 @@ button {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
+}
+
+/* ntfy.sh 一项名字后面跟感叹号：名字只占自身宽度，感叹号把右侧的登录方式推到最右 */
+.server-name.server-name-fit {
+  flex: 0 1 auto;
+}
+
+.server-info {
+  margin-right: auto;
 }
 
 /* 域名被截断时末尾渐隐，和频道标签一致 */
@@ -608,4 +613,9 @@ button {
 .topic-chip.private.denied.active {
   background: #999;
   color: #fff;
+}
+
+/* 感叹号的说明浮层：说明是一句话，宽度不要撑满弹窗 */
+.info-tooltip {
+  max-width: 300px;
 }
