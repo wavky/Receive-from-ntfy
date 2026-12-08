@@ -425,9 +425,9 @@ class ServerConnection {
     this.probeBackoff = PROBE_RETRY_MS;
   }
 
-  // resume：探测后改了频道集合的重连（剔除或放回频道），和断线重连一样补收，
-  // 免得这一下断开期间其余频道的消息丢掉
-  connect({ resume = false } = {}) {
+  // restored：探测后放回连接的频道（恢复了读取权限）。它们这次重连也补收，
+  // 免得放回时这一下断开期间其余频道的消息丢掉；其它频道仍按"上次连着的才补收"
+  connect({ restored = new Set() } = {}) {
     this.close();
     const generation = this.generation;
     const topics = this.activeTopics;
@@ -442,11 +442,9 @@ class ServerConnection {
 
     const params = new URLSearchParams();
     // 补收只在这次的频道都是上次连着的频道时做（剔除了没权限的频道也算），新加的频道没有"断线"可言；
-    // 放回恢复了权限的频道时例外（resume），它最多补到上次心跳以来的几十秒
-    const resumable = resume
-      ? topics.some((t) => this.lastServerTopics.has(t))
-      : topics.every((t) => this.lastServerTopics.has(t));
-    if (this.lastServerTime !== null && resumable) {
+    // 放回恢复了权限的频道时例外（restored），它最多补到上次心跳以来的几十秒。
+    // 同时新订阅的频道不能沾光：它订阅之前的消息不该当成补收弹出来
+    if (this.lastServerTime !== null && topics.every((t) => this.lastServerTopics.has(t) || restored.has(t))) {
       params.set("since", String(this.lastServerTime - 1));
     }
     const auth = authParam(JSON.parse(this.credential));
@@ -507,7 +505,9 @@ class ServerConnection {
   }
 
   // 探测频道的读取权限，更新没权限的频道；有变化就按新的频道集合重连
-  async probe() {
+  // recheck：定期复查。连接正常时也会跑，不动"连接失败后要不要探测"的开关和退避，
+  // 否则复查把 probeSettled 置为 true 后，之后再有频道被撤权限导致连接失败，要等下一轮复查才发现
+  async probe({ recheck = false } = {}) {
     this.probing = true;
     const topics = this.topics;
     const topicsKey = this.topicsKey;
@@ -526,10 +526,12 @@ class ServerConnection {
     // 探测期间退订了、换了频道或凭据：结果作废，等新的连接失败时再探
     if (this.disposed || this.topicsKey !== topicsKey || this.credential !== credential) return;
 
-    this.probeSettled = !results.includes("unknown");
-    if (!this.probeSettled) {
-      this.probeNotBefore = Date.now() + this.probeBackoff;
-      this.probeBackoff = Math.min(this.probeBackoff * 2, PROBE_RETRY_MAX_MS);
+    if (!recheck) {
+      this.probeSettled = !results.includes("unknown");
+      if (!this.probeSettled) {
+        this.probeNotBefore = Date.now() + this.probeBackoff;
+        this.probeBackoff = Math.min(this.probeBackoff * 2, PROBE_RETRY_MAX_MS);
+      }
     }
     const next = new Set(this.denied);
     topics.forEach((t, i) => {
@@ -537,12 +539,13 @@ class ServerConnection {
       // 结果不明的保持原样：断网时不能把没权限的频道误放回连接，也不能把正常的误判成没权限
       else if (results[i] !== "unknown") next.delete(t);
     });
-    const changed = next.size !== this.denied.size || [...next].some((t) => !this.denied.has(t));
+    const restored = new Set([...this.denied].filter((t) => !next.has(t)));
+    const changed = restored.size > 0 || [...next].some((t) => !this.denied.has(t));
     this.denied = next;
     this.scheduleRecheck();
     if (!changed) return;
     publishStatus();
-    this.connect({ resume: true });
+    this.connect({ restored });
   }
 
   scheduleRecheck() {
@@ -553,7 +556,7 @@ class ServerConnection {
     if (this.recheckTimer) return;
     this.recheckTimer = setTimeout(() => {
       this.recheckTimer = null;
-      if (!this.probing) this.probe();
+      if (!this.probing) this.probe({ recheck: true });
       else this.scheduleRecheck();
     }, DENIED_RECHECK_MS);
   }

@@ -431,14 +431,17 @@ function updateServerNameTruncation() {
   }
 }
 
-// 服务器下方的提示：有频道没有读取权限时提示检查账号权限（全部频道都没权限时服务器也是 error，同样按权限提示），
-// 其它连接失败提示检查登录信息
+// 服务器下方的提示：连上了但有频道没有读取权限（partial）、或全部频道都没权限（这时服务器是 error）时提示检查账号权限；
+// 其它连接失败（断网、宕机、密码错）提示检查登录信息，哪怕它恰好也有没权限的频道
 function updateServerHint(hint) {
   const server = hint.dataset.server;
   const status = currentServerStatus[server];
-  const denied = [...deniedTopics].some((t) => parseSubscription(t).server === server);
+  const own = currentTopics.filter((t) => parseSubscription(t).server === server);
+  const allDenied = own.length > 0 && own.every((t) => deniedTopics.has(t));
   hint.hidden = status !== "error" && status !== "partial";
-  hint.textContent = browser.i18n.getMessage(denied ? "serverDeniedHint" : "serverErrorHint");
+  hint.textContent = browser.i18n.getMessage(
+    status === "partial" || (status === "error" && allDenied) ? "serverDeniedHint" : "serverErrorHint"
+  );
 }
 
 // 没有读取权限、后台已经暂停接收的频道（见 background.js 的 checkTopicAccess）：
