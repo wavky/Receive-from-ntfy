@@ -314,9 +314,8 @@ function renderServerItem(server, credential, editing) {
     const hint = document.createElement("p");
     hint.className = "server-error-hint";
     hint.dataset.server = server;
-    hint.textContent = browser.i18n.getMessage("serverErrorHint");
-    hint.hidden = currentServerStatus[server] !== "error";
     li.appendChild(hint);
+    updateServerHint(hint);
     return li;
   }
 
@@ -432,15 +431,53 @@ function updateServerNameTruncation() {
   }
 }
 
+// 服务器下方的提示：有频道没有读取权限时提示检查账号权限（全部频道都没权限时服务器也是 error，同样按权限提示），
+// 其它连接失败提示检查登录信息
+function updateServerHint(hint) {
+  const server = hint.dataset.server;
+  const status = currentServerStatus[server];
+  const denied = [...deniedTopics].some((t) => parseSubscription(t).server === server);
+  hint.hidden = status !== "error" && status !== "partial";
+  hint.textContent = browser.i18n.getMessage(denied ? "serverDeniedHint" : "serverErrorHint");
+}
+
+// 没有读取权限、后台已经暂停接收的频道（见 background.js 的 checkTopicAccess）：
+// 订阅列表里在频道名下方标红字，频道标签变灰、悬停提示里说明原因
+let deniedTopics = new Set();
+
+function applyDeniedTopics() {
+  const hint = browser.i18n.getMessage("topicDeniedHint");
+  for (const li of listEl.querySelectorAll("li[data-key]")) {
+    const denied = deniedTopics.has(li.dataset.key);
+    const label = li.querySelector(".topic-label");
+    let mark = label.querySelector(".topic-denied");
+    if (denied && !mark) {
+      mark = document.createElement("span");
+      mark.className = "topic-denied";
+      mark.textContent = browser.i18n.getMessage("topicDeniedLabel");
+      mark.title = hint;
+      label.appendChild(mark);
+    } else if (!denied && mark) {
+      mark.remove();
+    }
+  }
+  for (const chip of topicChipsEl.querySelectorAll(".topic-chip[data-key]")) {
+    const denied = deniedTopics.has(chip.dataset.key);
+    chip.classList.toggle("denied", denied);
+    const full = topicFullName(chip.dataset.key);
+    chip.title = denied ? `${full}\n${hint}` : full;
+  }
+  for (const el of serverListEl.querySelectorAll(".server-error-hint")) updateServerHint(el);
+  scheduleFitListHeight();
+}
+
 function renderServerStatus(serverStatus) {
   currentServerStatus = serverStatus || {};
   renderStatusTooltip();
   for (const dot of serverListEl.querySelectorAll(".status[data-server]")) {
     dot.className = `status status-${currentServerStatus[dot.dataset.server] || "idle"}`;
   }
-  for (const hint of serverListEl.querySelectorAll(".server-error-hint")) {
-    hint.hidden = currentServerStatus[hint.dataset.server] !== "error";
-  }
+  for (const hint of serverListEl.querySelectorAll(".server-error-hint")) updateServerHint(hint);
   scheduleFitListHeight();
 }
 
@@ -501,6 +538,8 @@ function renderTopicChips(topics) {
     topicChipsEl.appendChild(chip);
   }
 
+  // 切换筛选也会走到这里整排重建，没权限的标记要每次重新加上（订阅列表的标记幂等，一起刷一遍）
+  applyDeniedTopics();
   updateChipTruncation();
   scheduleFitListHeight();
 }
@@ -764,6 +803,10 @@ browser.storage.onChanged.addListener((changes, area) => {
   if (changes.topics) render(changes.topics.newValue || []);
   if (changes.status) renderStatus(changes.status.newValue);
   if (changes.serverStatus) renderServerStatus(changes.serverStatus.newValue);
+  if (changes.deniedTopics) {
+    deniedTopics = new Set(changes.deniedTopics.newValue || []);
+    applyDeniedTopics();
+  }
   // 新消息到达时 messages 和 unreadIds 在同一次写入里变：先更新未读，渲染时才知道哪些要高亮
   if (changes.unreadIds) readTracker.setUnread(changes.unreadIds.newValue || []);
   if (changes.messages) renderMessages(changes.messages.newValue || []);
@@ -774,6 +817,7 @@ browser.storage.onChanged.addListener((changes, area) => {
     topics,
     status,
     serverStatus,
+    deniedTopics: storedDenied,
     messages,
     unreadIds,
     systemNotifyEnabled,
@@ -784,6 +828,7 @@ browser.storage.onChanged.addListener((changes, area) => {
     topics: [],
     status: "idle",
     serverStatus: {},
+    deniedTopics: [],
     messages: [],
     unreadIds: [],
     systemNotifyEnabled: true,
@@ -792,6 +837,7 @@ browser.storage.onChanged.addListener((changes, area) => {
     messageListHeight: DEFAULT_LIST_HEIGHT
   });
   currentServerStatus = serverStatus;
+  deniedTopics = new Set(storedDenied);
   renderStatusTooltip();
   applyListHeight(messageListHeight);
   listHeightInput.value = messageListHeight;
@@ -805,11 +851,11 @@ browser.storage.onChanged.addListener((changes, area) => {
   historyLimitInput.value = historyLimit;
   historyLimitValueInput.value = historyLimit;
 
-  // 打开弹窗时有私服连接失败，就默认展开"服务器登录"：失败多半是登录信息不对，直接给出入口和提示。
-  // 只在打开时判断一次，之后状态变化不再自动开合，免得和用户手动收起打架
+  // 打开弹窗时有私服连接失败、或有频道没有读取权限，就默认展开"服务器登录"：多半是登录信息或账号权限不对，
+  // 直接给出入口和提示。只在打开时判断一次，之后状态变化不再自动开合，免得和用户手动收起打架
   const failedPrivate = topics.some((t) => {
     const { server } = parseSubscription(t);
-    return server !== DEFAULT_SERVER && serverStatus[server] === "error";
+    return server !== DEFAULT_SERVER && (serverStatus[server] === "error" || serverStatus[server] === "partial");
   });
   if (failedPrivate) setServerAuthExpanded(true);
 

@@ -37,6 +37,8 @@ const statusTooltip = setupStatusTooltip(statusEl, document.getElementById("stat
 let topics = [];
 let messages = [];
 let serverStatus = {};
+// 没有读取权限、后台已经暂停接收的频道（订阅标识），见 background.js 的 checkTopicAccess
+let deniedTopics = new Set();
 // 选中的频道（订阅标识）。空集合表示"全部频道"。
 // 普通点击单选；⌘ 点击（Windows/Linux 上 Ctrl 点击）把频道加入/移出选择，可以同时看几个频道
 const selected = new Set();
@@ -128,14 +130,24 @@ function buildChannelItem(key) {
       sub.textContent = serverLabel(server);
       label.appendChild(sub);
     }
+    // 没有读取权限、已暂停接收的频道：整项变灰，原因写在悬停提示里
+    if (deniedTopics.has(key)) {
+      btn.classList.add("denied");
+      btn.title = `${topicFullName(key)}\n${browser.i18n.getMessage("topicDeniedHint")}`;
+    }
   }
   btn.appendChild(label);
 
-  // 这个频道所在的服务器连接失败时，在右侧标一个红点（同一服务器的频道共用一条连接，状态相同）。
+  // 这个频道所在的服务器连接失败、或这个频道没有读取权限时，在右侧标一个红点。
   // 正常时不显示，免得满列表的绿点
   if (key !== null) {
     const { server } = parseSubscription(key);
-    if (serverStatus[server] === "error") {
+    if (deniedTopics.has(key)) {
+      const dot = document.createElement("span");
+      dot.className = "status status-error channel-status";
+      dot.title = browser.i18n.getMessage("topicDeniedHint");
+      btn.appendChild(dot);
+    } else if (serverStatus[server] === "error") {
       const dot = document.createElement("span");
       dot.className = "status status-error channel-status";
       // 私服多半是登录信息不对（EventSource 拿不到状态码，只能笼统提示），和弹窗设置页的提示一致
@@ -357,6 +369,10 @@ browser.storage.onChanged.addListener((changes, area) => {
     statusTooltip.update(topics, serverStatus);
     renderChannels();
   }
+  if (changes.deniedTopics) {
+    deniedTopics = new Set(changes.deniedTopics.newValue || []);
+    renderChannels();
+  }
   if (dirty) {
     const before = selected.size;
     validateSelection();
@@ -372,11 +388,13 @@ browser.storage.onChanged.addListener((changes, area) => {
     messages: [],
     status: "idle",
     serverStatus: {},
+    deniedTopics: [],
     unreadIds: []
   });
   topics = stored.topics;
   messages = stored.messages;
   serverStatus = stored.serverStatus;
+  deniedTopics = new Set(stored.deniedTopics);
   readTracker.setUnread(stored.unreadIds);
   renderStatus(stored.status);
   statusTooltip.update(topics, serverStatus);

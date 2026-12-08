@@ -189,6 +189,15 @@
   "serverErrorHint": {
     "message": "连接失败，请检查登录信息"
   },
+  "topicDeniedHint": {
+    "message": "没有读取这个频道的权限，已暂停接收"
+  },
+  "topicDeniedLabel": {
+    "message": "没有读取权限"
+  },
+  "serverDeniedHint": {
+    "message": "有频道没有读取权限，请检查登录信息或账号权限"
+  },
   "settingsTitle": {
     "message": "设置"
   },
@@ -206,6 +215,9 @@
   },
   "statusOpen": {
     "message": "已连接"
+  },
+  "statusPartial": {
+    "message": "部分频道无权读取"
   },
   "statusTitle": {
     "message": "连接状态"

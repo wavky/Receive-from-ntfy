@@ -143,6 +143,18 @@ h1 {
   white-space: nowrap;
 }
 
+/* 没有读取权限的频道：整项变灰（私服、ntfy.sh 一样），原因见悬停提示 */
+.channel.denied,
+.channel.denied .channel-server {
+  color: #aaa;
+}
+
+.channel.denied.active,
+.channel.private.denied.active {
+  background: #ececec;
+  border-left-color: #aaa;
+}
+
 /* 连接失败的红点：白底上不需要标题栏那圈白边 */
 .channel-status {
   flex-shrink: 0;

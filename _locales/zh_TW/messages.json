@@ -189,6 +189,15 @@
   "serverErrorHint": {
     "message": "連線失敗，請檢查登入資訊"
   },
+  "topicDeniedHint": {
+    "message": "沒有讀取這個頻道的權限，已暫停接收"
+  },
+  "topicDeniedLabel": {
+    "message": "沒有讀取權限"
+  },
+  "serverDeniedHint": {
+    "message": "有頻道沒有讀取權限，請檢查登入資訊或帳號權限"
+  },
   "settingsTitle": {
     "message": "設定"
   },
@@ -206,6 +215,9 @@
   },
   "statusOpen": {
     "message": "已連線"
+  },
+  "statusPartial": {
+    "message": "部分頻道無權讀取"
   },
   "statusTitle": {
     "message": "連線狀態"

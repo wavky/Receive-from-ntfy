@@ -336,6 +336,7 @@ const STATUS_LABEL_KEYS = {
   idle: "statusIdle",
   connecting: "statusConnecting",
   open: "statusOpen",
+  partial: "statusPartial",
   error: "statusError"
 };
 

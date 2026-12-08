@@ -189,6 +189,15 @@
   "serverErrorHint": {
     "message": "Connection failed. Check the sign-in details."
   },
+  "topicDeniedHint": {
+    "message": "No read access to this topic, receiving paused"
+  },
+  "topicDeniedLabel": {
+    "message": "No read access"
+  },
+  "serverDeniedHint": {
+    "message": "One or more topics can't be read. Check the sign-in details or the account's permissions."
+  },
   "settingsTitle": {
     "message": "Settings"
   },
@@ -206,6 +215,9 @@
   },
   "statusOpen": {
     "message": "Connected"
+  },
+  "statusPartial": {
+    "message": "Some topics can't be read"
   },
   "statusTitle": {
     "message": "Connection status"

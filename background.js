@@ -237,7 +237,7 @@ async function maybePlayDing(data) {
 }
 
 // 每个服务器一条 SSE 连接（同一服务器的多个频道合并成 /a,b,c/sse 一条），各自独立重连、心跳、补收。
-// 工具栏的状态灯取所有连接的汇总：有一条出错就红，全部连上才绿
+// 工具栏的状态灯取所有连接的汇总：全部失败常亮红灯，部分失败（或有频道没有读取权限）红灯闪烁，全部连上才绿
 const connections = new Map(); // server -> ServerConnection
 
 // EventSource 理论上会自动重连，但实测碰到过卡在 error 状态一直不恢复的情况。
@@ -270,6 +270,42 @@ function authParam(credential) {
   return base64Utf8(header).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+// 频道读取权限的探测。ntfy 对多频道订阅逐个检查读权限，只要有一个没权限就给整个请求回 403
+// （server_middleware.go 的 authorizeTopic），一个受保护的频道（比如别人在 ntfy.sh 上的保留频道）
+// 会拖垮同一服务器的所有频道。EventSource 拿不到状态码，所以连接失败时请求 ntfy 的 /<频道>/auth 查权限：
+// 先用一次 /a,b,c/auth 查全部（和 SSE 同样的规则，一个没权限就 403），被拒了才逐个查，
+// 把没权限的频道从连接里剔除，其余频道照常收。平常的断网、服务器故障只多花一个请求
+// 结果：ok 有权限；denied 没权限（403）；unauthorized 登录信息本身不对（401，是整台服务器的问题，不算到频道头上）；
+// unknown 网络错误、限流、5xx 等，说明不了权限，不剔除。
+// 凭据和 SSE 一样走 ?auth= 参数：不加 Authorization 头，跨域请求不用预检；ntfy 的错误响应也带 CORS 头，
+// 后台页不需要私服的 host 权限也能读到状态码
+const PROBE_TIMEOUT_MS = 8000;
+// 探测结果不明（断网、限流、5xx）时，最快多久再探一次，之后每次翻倍、最长 10 分钟。
+// 连接失败后 watchdog 每 10 秒重试一次，不能每次都探；ntfy.sh 默认每 5 秒才补 1 次请求额度，
+// 服务器长时间故障时固定间隔探测加上 SSE 重试，频道多了会把额度耗光，恢复后也被限流连不上
+const PROBE_RETRY_MS = 60000;
+const PROBE_RETRY_MAX_MS = 10 * 60 * 1000;
+// 有频道没权限时，隔一段时间再查一次，服务端放开权限后能自己恢复
+const DENIED_RECHECK_MS = 10 * 60 * 1000;
+
+// topics：一个或多个频道名，多个时一起查（逗号拼接）
+async function checkTopicAccess(server, topics, auth) {
+  const url = `${server}/${topics.map(encodeURIComponent).join(",")}/auth${auth ? `?auth=${auth}` : ""}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { cache: "no-store", credentials: "omit", signal: controller.signal });
+    if (res.ok) return "ok";
+    if (res.status === 403) return "denied";
+    if (res.status === 401) return "unauthorized";
+    return "unknown";
+  } catch (e) {
+    return "unknown";
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 class ServerConnection {
   constructor(server) {
     this.server = server;
@@ -291,11 +327,27 @@ class ServerConnection {
     // 只在本次运行内、频道列表没变时才补收：浏览器重启后不补（避免一次性弹出大量旧通知），
     // 换了订阅也不补（新频道没有"断线"可言）
     this.lastServerTime = null;
-    this.lastServerTopicsKey = null;
+    this.lastServerTopics = new Set();
+    // 这次连接实际订阅的频道（剔除了没权限的）
+    this.connectedTopics = [];
+    // 没有读取权限的频道名（不含服务器），不放进连接里，见 checkTopicAccess
+    this.denied = new Set();
+    this.probing = false;
+    // 上次探测的结果都是确定的（没有 unknown）：连接成功之前不再探测
+    this.probeSettled = false;
+    // 结果不明时的退避：这个时间之前不再探测，间隔每次翻倍
+    this.probeNotBefore = 0;
+    this.probeBackoff = PROBE_RETRY_MS;
+    this.recheckTimer = null;
+    this.disposed = false;
   }
 
   get topicsKey() {
     return this.topics.join(",");
+  }
+
+  get activeTopics() {
+    return this.topics.filter((t) => !this.denied.has(t));
   }
 
   setStatus(status) {
@@ -344,7 +396,7 @@ class ServerConnection {
   noteAlive(data) {
     if (data && typeof data.time === "number") {
       this.lastServerTime = data.time;
-      this.lastServerTopicsKey = this.topicsKey;
+      this.lastServerTopics = new Set(this.connectedTopics);
     }
     this.resetHeartbeat();
   }
@@ -359,19 +411,48 @@ class ServerConnection {
     }
   }
 
-  connect() {
+  // 服务器从订阅里移除了：断开连接，停掉所有定时器，还在路上的探测结果也作废
+  dispose() {
+    this.disposed = true;
+    this.close();
+    this.clearRecheck();
+  }
+
+  // 退避和"已探测过"的标记清零：连上了、换了凭据或订阅之后，下次失败可以马上探测
+  resetProbe() {
+    this.probeSettled = false;
+    this.probeNotBefore = 0;
+    this.probeBackoff = PROBE_RETRY_MS;
+  }
+
+  // resume：探测后改了频道集合的重连（剔除或放回频道），和断线重连一样补收，
+  // 免得这一下断开期间其余频道的消息丢掉
+  connect({ resume = false } = {}) {
     this.close();
     const generation = this.generation;
-    const topicsKey = this.topicsKey;
+    const topics = this.activeTopics;
+    this.connectedTopics = topics;
+
+    // 全部频道都没有读取权限：不建连接，等凭据、订阅变化或定期复查
+    if (topics.length === 0) {
+      this.attempting = false;
+      this.setStatus("error");
+      return;
+    }
 
     const params = new URLSearchParams();
-    if (this.lastServerTime !== null && this.lastServerTopicsKey === topicsKey) {
+    // 补收只在这次的频道都是上次连着的频道时做（剔除了没权限的频道也算），新加的频道没有"断线"可言；
+    // 放回恢复了权限的频道时例外（resume），它最多补到上次心跳以来的几十秒
+    const resumable = resume
+      ? topics.some((t) => this.lastServerTopics.has(t))
+      : topics.every((t) => this.lastServerTopics.has(t));
+    if (this.lastServerTime !== null && resumable) {
       params.set("since", String(this.lastServerTime - 1));
     }
     const auth = authParam(JSON.parse(this.credential));
     if (auth) params.set("auth", auth);
     const query = params.toString();
-    const url = `${this.server}/${this.topics.map(encodeURIComponent).join(",")}/sse${query ? `?${query}` : ""}`;
+    const url = `${this.server}/${topics.map(encodeURIComponent).join(",")}/sse${query ? `?${query}` : ""}`;
 
     // 出错后的重试（watchdog、心跳超时、网络恢复）保持 error，等真连上再变绿：
     // 否则每 10 秒重试一次，状态灯都会 红 → 黄 → 红 跳一下
@@ -388,6 +469,8 @@ class ServerConnection {
     es.onopen = (event) => {
       if (generation !== this.generation) return;
       this.attempting = false;
+      // 连上了，下次失败可以重新探测（比如之后在服务端被撤了某个频道的权限）
+      this.resetProbe();
       this.clearWatchdog();
       this.setStatus("open");
       this.noteAlive(parseFrame(event.data));
@@ -414,7 +497,72 @@ class ServerConnection {
       this.clearHeartbeat();
       this.setStatus("error");
       this.scheduleWatchdog();
+      this.maybeProbe();
     };
+  }
+
+  maybeProbe() {
+    if (this.probing || this.probeSettled || Date.now() < this.probeNotBefore) return;
+    this.probe();
+  }
+
+  // 探测频道的读取权限，更新没权限的频道；有变化就按新的频道集合重连
+  async probe() {
+    this.probing = true;
+    const topics = this.topics;
+    const topicsKey = this.topicsKey;
+    const credential = this.credential;
+    const auth = authParam(JSON.parse(credential));
+    let results;
+    try {
+      // 先一次查全部：全都有权限（多半是网络或服务器的问题）、登录信息不对、或结果不明，都不用逐个查
+      const all = await checkTopicAccess(this.server, topics, auth);
+      results = all === "denied"
+        ? await Promise.all(topics.map((t) => checkTopicAccess(this.server, [t], auth)))
+        : topics.map(() => all);
+    } finally {
+      this.probing = false;
+    }
+    // 探测期间退订了、换了频道或凭据：结果作废，等新的连接失败时再探
+    if (this.disposed || this.topicsKey !== topicsKey || this.credential !== credential) return;
+
+    this.probeSettled = !results.includes("unknown");
+    if (!this.probeSettled) {
+      this.probeNotBefore = Date.now() + this.probeBackoff;
+      this.probeBackoff = Math.min(this.probeBackoff * 2, PROBE_RETRY_MAX_MS);
+    }
+    const next = new Set(this.denied);
+    topics.forEach((t, i) => {
+      if (results[i] === "denied") next.add(t);
+      // 结果不明的保持原样：断网时不能把没权限的频道误放回连接，也不能把正常的误判成没权限
+      else if (results[i] !== "unknown") next.delete(t);
+    });
+    const changed = next.size !== this.denied.size || [...next].some((t) => !this.denied.has(t));
+    this.denied = next;
+    this.scheduleRecheck();
+    if (!changed) return;
+    publishStatus();
+    this.connect({ resume: true });
+  }
+
+  scheduleRecheck() {
+    if (this.denied.size === 0) {
+      this.clearRecheck();
+      return;
+    }
+    if (this.recheckTimer) return;
+    this.recheckTimer = setTimeout(() => {
+      this.recheckTimer = null;
+      if (!this.probing) this.probe();
+      else this.scheduleRecheck();
+    }, DENIED_RECHECK_MS);
+  }
+
+  clearRecheck() {
+    if (this.recheckTimer) {
+      clearTimeout(this.recheckTimer);
+      this.recheckTimer = null;
+    }
   }
 }
 
@@ -427,16 +575,23 @@ function publishStatus() {
   Promise.resolve().then(() => {
     publishScheduled = false;
     const serverStatus = {};
-    for (const [server, conn] of connections) serverStatus[server] = conn.status;
+    const deniedTopics = [];
+    for (const [server, conn] of connections) {
+      // 连上了、但有频道没有读取权限的服务器也算 partial：其余频道在正常收，个别频道收不到
+      serverStatus[server] = conn.status === "open" && conn.denied.size > 0 ? "partial" : conn.status;
+      for (const topic of conn.denied) deniedTopics.push(makeSubscription(server, topic));
+    }
     const all = Object.values(serverStatus);
     let status = "idle";
-    // 全部失败才算 error；只有部分失败时是 partial（同样红灯，但呼吸闪烁），提示"还有服务器在正常收消息"
+    // 全部失败才算 error；只有部分失败时是 partial（同样红灯，但闪烁），提示"还有服务器在正常收消息"
     const errors = all.filter((s) => s === "error").length;
     if (errors > 0) status = errors === all.length ? "error" : "partial";
+    else if (all.includes("partial")) status = "partial";
     else if (all.includes("connecting")) status = "connecting";
     else if (all.length > 0) status = "open";
     setStatus(status);
-    browser.storage.local.set({ serverStatus });
+    // deniedTopics：没有读取权限、暂停接收的频道（订阅标识），给弹窗和消息中心标出来
+    browser.storage.local.set({ serverStatus, deniedTopics });
   });
 }
 
@@ -462,7 +617,7 @@ async function syncConnections() {
 
   for (const [server, conn] of connections) {
     if (!byServer.has(server)) {
-      conn.close();
+      conn.dispose();
       connections.delete(server);
     }
   }
@@ -476,6 +631,12 @@ async function syncConnections() {
     } else if (conn.topicsKey === serverTopics.join(",") && conn.credential === credential) {
       continue;
     }
+    // 换了凭据，原来没权限的频道可能有权限了，全部放回去重新试；
+    // 只是增减了频道，退订掉的从没权限列表里去掉，其余的继续剔除（新频道没权限的话，连接失败时会探测出来）
+    if (conn.credential !== credential) conn.denied.clear();
+    else for (const t of conn.denied) if (!serverTopics.includes(t)) conn.denied.delete(t);
+    conn.scheduleRecheck();
+    conn.resetProbe();
     conn.topics = serverTopics;
     conn.credential = credential;
     conn.connect();

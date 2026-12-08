@@ -378,6 +378,12 @@ button {
   overflow-wrap: anywhere;
 }
 
+/* 没有读取权限的频道：订阅列表里频道名下方的红字 */
+.topic-denied {
+  color: #d9534f;
+  font-size: 11px;
+}
+
 /* 自建服务器的频道标签：主题绿 */
 .topic-chip.private {
   background: #e4f3ef;
@@ -584,4 +590,22 @@ button {
 /* 标题栏里两个图标按钮挨着放，第二个不再额外留左边距（header 本身有 gap） */
 .icon-btn + .icon-btn {
   margin-left: 0;
+}
+
+/* 没有读取权限的频道标签：灰色，表示暂停接收（私服、ntfy.sh 一样） */
+.topic-chip.denied,
+.topic-chip.private.denied {
+  background: #f0f0f0;
+  color: #999;
+}
+
+.topic-chip.denied:hover,
+.topic-chip.private.denied:hover {
+  background: #e4e4e4;
+}
+
+.topic-chip.denied.active,
+.topic-chip.private.denied.active {
+  background: #999;
+  color: #fff;
 }
